@@ -281,6 +281,11 @@ document.getElementById("modelo-kit")
     (modelo.opcoes || []).forEach(opcao => {
       adicionarCampoKit(opcao.quantidade, opcao.preco);
     });
+
+    if (modelo.nome.trim().toLowerCase() === "kits festa") {
+      document.getElementById("descricao-produto").value =
+        "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
+    }
   });
 
 document.getElementById("btn-salvar-modelo-kit")
