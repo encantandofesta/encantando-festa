@@ -12,7 +12,6 @@ const WHATSAPP_LOJA = "5579996260201";
 
 let modelosKits = [];
 let pedidosCarregados = [];
-let temasDisponiveis = [];
 
 // TEMAS QUE PODEM SER ASSOCIADOS AOS PRODUTOS
 
