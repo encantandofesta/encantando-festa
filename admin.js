@@ -1,3 +1,4 @@
+
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -11,7 +12,6 @@ const WHATSAPP_LOJA = "5579996260201";
 
 let modelosKits = [];
 let pedidosCarregados = [];
-let categoriasSalvas = [];
 
 // FUNÇÕES AUXILIARES
 
@@ -87,7 +87,6 @@ async function verificarAdministradora() {
   areaLogin.hidden = true;
   painelAdmin.hidden = false;
 
-  await carregarCategorias();
   await carregarModelosKits();
   await listarProdutosAdmin();
   await carregarPainel();
@@ -207,65 +206,6 @@ function obterOpcoesKits() {
   return opcoes.sort((a, b) => a.quantidade - b.quantidade);
 }
 
-// CATEGORIAS E DESCRIÇÕES AUTOMÁTICAS
-
-async function carregarCategorias() {
-  const { data, error } = await supabaseClient
-    .from("categorias")
-    .select("nome, descricao")
-    .order("nome");
-
-  if (error) {
-    console.error(error);
-    return;
-  }
-
-  categoriasSalvas = data || [];
-
-  const lista = document.getElementById("categorias-salvas");
-  lista.replaceChildren();
-
-  categoriasSalvas.forEach(categoria => {
-    const opcao = elemento("option");
-    opcao.value = categoria.nome;
-    lista.appendChild(opcao);
-  });
-}
-
-// Preencher descrição ao selecionar uma categoria
-
-document.getElementById("categoria-produto")
-  .addEventListener("change", () => {
-    const nome = document
-      .getElementById("categoria-produto")
-      .value.trim();
-
-    const categoria = categoriasSalvas.find(
-      item => item.nome.toLowerCase() === nome.toLowerCase()
-    );
-
-    if (categoria) {
-      document.getElementById("descricao-produto").value =
-        categoria.descricao || "";
-    }
-  });
-
-// Salvar categoria junto com sua descrição
-
-async function salvarCategoria(nome, descricao) {
-  const { error } = await supabaseClient
-    .from("categorias")
-    .upsert(
-      {
-        nome,
-        descricao
-      },
-      { onConflict: "nome" }
-    );
-
-  if (error) throw error;
-}
-
 // MODELOS DE KITS
 
 async function carregarModelosKits() {
@@ -296,7 +236,7 @@ async function carregarModelosKits() {
   });
 }
 
-// SELECIONAR MODELO E PREENCHER DESCRIÇÃO
+// SELECIONAR MODELO SEM ALTERAR A DESCRIÇÃO
 
 document.getElementById("modelo-kit")
   .addEventListener("change", function() {
@@ -312,19 +252,6 @@ document.getElementById("modelo-kit")
     (modelo.opcoes || []).forEach(opcao => {
       adicionarCampoKit(opcao.quantidade, opcao.preco);
     });
-
-    const nomeModelo = modelo.nome.trim().toLowerCase();
-    const descricao = document.getElementById("descricao-produto");
-
-    if (nomeModelo === "kits festa") {
-      descricao.value =
-        "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
-    }
-
-    if (nomeModelo === "kit festa clássico premium") {
-      descricao.value =
-        "Para quem ama uma decoração mais sofisticada e cheia de detalhes! Um kit mais completo, com acabamentos especiais e detalhes delicados que deixam sua mesa mais rica, elegante e encantadora.";
-    }
   });
 
 // SALVAR MODELO DE KITS
@@ -442,9 +369,6 @@ formularioProduto.addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    // Salvar ou atualizar a descrição da categoria
-    await salvarCategoria(categoria, descricao);
-
     mensagemAdmin.textContent =
       "Produto cadastrado com sucesso! 🎀";
 
@@ -457,7 +381,6 @@ formularioProduto.addEventListener("submit", async event => {
     document.getElementById("preco-produto").required = true;
     document.getElementById("preco-produto").disabled = false;
 
-    await carregarCategorias();
     await listarProdutosAdmin();
 
   } catch (erro) {
