@@ -66,11 +66,11 @@
       </div>
     </section>
 
-    <section class="secao carrinho-secao" id="carrinho">
+    <section class="secao carrinho-secao" id="carrinho" hidden>
       <div class="titulo-secao">
         <span>Seus favoritos</span>
         <h2>Meu carrinho</h2>
-        <p>Confira os produtos escolhidos antes de enviar seu pedido.</p>
+        <p>Confira os produtos escolhidos antes de finalizar.</p>
       </div>
 
       <div class="carrinho-caixa">
@@ -82,36 +82,46 @@
           <strong>Total: <span id="total-carrinho">R$ 0,00</span></strong>
         </div>
 
-        <div class="dados-pedido">
-          <h3>Dados para o pedido</h3>
+        <div id="dados-pedido" class="dados-pedido" hidden>
+          <h3>Finalize seu pedido 🎀</h3>
 
-          <label for="nome-cliente">Seu nome *</label>
+          <label for="nome-cliente">Nome da cliente *</label>
           <input type="text" id="nome-cliente" placeholder="Digite seu nome" required>
 
           <label for="whatsapp-cliente">Seu WhatsApp *</label>
           <input type="tel" id="whatsapp-cliente" placeholder="DDD + número" required>
 
-          <label for="tema-festa">Tema da festa</label>
-          <input type="text" id="tema-festa" placeholder="Ex.: Jardim Encantado">
+          <label for="nome-crianca">Nome do aniversariante *</label>
+          <input type="text" id="nome-crianca" placeholder="Nome do aniversariante" required>
 
-          <label for="nome-crianca">Nome da criança</label>
-          <input type="text" id="nome-crianca" placeholder="Nome para personalização">
+          <label for="idade-crianca">Idade *</label>
+          <input type="number" id="idade-crianca" min="0" max="120" placeholder="Idade" required>
 
-          <label for="idade-crianca">Idade da criança</label>
-          <input type="number" id="idade-crianca" min="0" max="120" placeholder="Idade">
+          <label for="tema-festa">Tema da festa *</label>
+          <input type="text" id="tema-festa" placeholder="Ex.: Jardim Encantado" required>
 
-          <label for="data-festa">Data da festa</label>
-          <input type="date" id="data-festa">
+          <label for="forma-pagamento">Forma de pagamento *</label>
+          <select id="forma-pagamento" required>
+            <option value="">Escolha uma opção</option>
+            <option value="Pix">Pix</option>
+            <option value="Cartão">Cartão</option>
+          </select>
 
-          <label for="observacoes">Observações do pedido</label>
-          <textarea id="observacoes" rows="4" placeholder="Informe cores, detalhes e outras informações importantes."></textarea>
+          <label for="observacoes">Observações</label>
+          <textarea id="observacoes" rows="4" placeholder="Alguma informação adicional?"></textarea>
 
           <button type="button" class="botao botao-whatsapp" onclick="finalizarPedido()">
             Enviar pedido pelo WhatsApp
           </button>
-
-          <p><small>* Campos obrigatórios.</small></p>
         </div>
+
+        <button
+          type="button"
+          id="botao-continuar"
+          class="botao"
+          onclick="mostrarFinalizacao()">
+          Finalizar pedido
+        </button>
       </div>
     </section>
 
