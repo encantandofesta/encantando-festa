@@ -17,7 +17,7 @@
         alt="Logo Encantando Festa"
         class="logo">
       <h1>Encantando Festa</h1>
-      <p>Personalizados feitos com amor!</p>
+      <p>Personalizados feitos com amor! 🎀</p>
     </div>
   </header>
 
@@ -25,17 +25,20 @@
     <a href="#inicio">Início</a>
     <a href="#produtos">Produtos</a>
     <a href="#temas">Temas</a>
-    <a href="#carrinho">Carrinho (<span id="quantidade-carrinho">0</span>)</a>
+    <a href="#" onclick="abrirCarrinho(); return false;">
+      🛒 Meu Carrinho (<span id="quantidade-carrinho">0</span>)
+    </a>
     <a href="#contato">Contato</a>
   </nav>
 
   <main>
+
     <section class="inicio" id="inicio">
       <div class="inicio-conteudo">
         <span class="destaque">Momentos especiais merecem detalhes especiais</span>
         <h2>Deixe sua festa ainda mais encantadora!</h2>
         <p>Personalizados exclusivos para transformar sua comemoração em uma lembrança inesquecível.</p>
-        <a class="botao" href="#produtos">Conhecer produtos</a>
+        <a class="botao" href="#produtos">Conhecer produtos 🎁</a>
       </div>
       <div class="inicio-decoracao">🌸 🎁 🎂</div>
     </section>
@@ -43,8 +46,15 @@
     <section class="secao" id="produtos">
       <div class="titulo-secao">
         <span>Feitos especialmente para você</span>
-        <h2>Nossos produtos</h2>
+        <h2>Nossos produtos 🎀</h2>
         <p>Escolha seus personalizados favoritos.</p>
+      </div>
+
+      <div class="barra-pesquisa">
+        <input
+          type="search"
+          id="pesquisa-produtos"
+          placeholder="🔎 Pesquisar produtos...">
       </div>
 
       <div id="filtros-categorias" class="filtros"></div>
@@ -53,33 +63,51 @@
 
     <section class="secao temas" id="temas">
       <div class="titulo-secao">
-        <span>Inspire-se</span>
+        <span>Inspire-se 💕</span>
         <h2>Temas personalizados</h2>
         <p>Um tema especial para cada comemoração!</p>
       </div>
 
       <div class="grade-temas">
-        <div class="tema-card"><span>🦋</span><h3>Jardim Encantado</h3></div>
-        <div class="tema-card"><span>🧸</span><h3>Ursinhos</h3></div>
-        <div class="tema-card"><span>🌈</span><h3>Arco-íris</h3></div>
-        <div class="tema-card"><span>🦄</span><h3>Unicórnio</h3></div>
+        <div class="tema-card">
+          <span>🦋</span>
+          <h3>Jardim Encantado</h3>
+        </div>
+        <div class="tema-card">
+          <span>🧸</span>
+          <h3>Ursinhos</h3>
+        </div>
+        <div class="tema-card">
+          <span>🌈</span>
+          <h3>Arco-íris</h3>
+        </div>
+        <div class="tema-card">
+          <span>🦄</span>
+          <h3>Unicórnio</h3>
+        </div>
       </div>
     </section>
 
     <section class="secao carrinho-secao" id="carrinho" hidden>
       <div class="titulo-secao">
-        <span>Seus favoritos</span>
+        <span>Seus favoritos 🛍️</span>
         <h2>Meu carrinho</h2>
-        <p>Confira os produtos escolhidos antes de finalizar.</p>
+        <p>Confira seus produtos antes de finalizar.</p>
       </div>
 
       <div class="carrinho-caixa">
+
         <div id="itens-carrinho">
-          <p class="carrinho-vazio">Seu carrinho está vazio. Escolha seus produtos! 🎀</p>
+          <p class="carrinho-vazio">
+            Seu carrinho está vazio. Escolha seus produtos! 🎀
+          </p>
         </div>
 
         <div class="carrinho-resumo">
-          <strong>Total: <span id="total-carrinho">R$ 0,00</span></strong>
+          <strong>
+            💰 Total:
+            <span id="total-carrinho">R$ 0,00</span>
+          </strong>
         </div>
 
         <div id="dados-pedido" class="dados-pedido" hidden>
@@ -110,8 +138,11 @@
           <label for="observacoes">Observações</label>
           <textarea id="observacoes" rows="4" placeholder="Alguma informação adicional?"></textarea>
 
-          <button type="button" class="botao botao-whatsapp" onclick="finalizarPedido()">
-            Enviar pedido pelo WhatsApp
+          <button
+            type="button"
+            class="botao botao-whatsapp"
+            onclick="finalizarPedido()">
+            💚 Enviar pedido pelo WhatsApp
           </button>
         </div>
 
@@ -120,21 +151,27 @@
           id="botao-continuar"
           class="botao"
           onclick="mostrarFinalizacao()">
-          Finalizar pedido
+          💖 Finalizar pedido
         </button>
+
       </div>
     </section>
 
     <section class="secao contato" id="contato">
       <div class="titulo-secao">
-        <span>Vamos preparar sua festa?</span>
+        <span>Vamos preparar sua festa? 🌸</span>
         <h2>Entre em contato</h2>
         <p>Estamos esperando seu pedido!</p>
-        <a class="botao" href="https://wa.me/5579996260201" target="_blank" rel="noopener">
+        <a
+          class="botao"
+          href="https://wa.me/5579996260201"
+          target="_blank"
+          rel="noopener">
           Falar com a loja pelo WhatsApp
         </a>
       </div>
     </section>
+
   </main>
 
   <footer>
