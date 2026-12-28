@@ -1238,6 +1238,9 @@ document.querySelectorAll(".menu a").forEach(link => {
 
 adicionarCampoKit();
 
+// Inicializa corretamente os campos de preço e kits.
+tipoPreco.dispatchEvent(new Event("change"));
+
 mostrarSecaoAdmin("inicio-admin");
 
 verificarAdministradora();
