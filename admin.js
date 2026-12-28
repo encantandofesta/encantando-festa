@@ -314,11 +314,12 @@ async function verificarAdministradora() {
   areaLogin.hidden = true;
   painelAdmin.hidden = false;
 
-  await carregarCategorias();
-  await carregarModelosKits();
-  await listarProdutosAdmin();
-  await carregarTemasAdmin();
-  await carregarPainel();
+ await carregarCategorias();
+await carregarModelosKits();
+await listarProdutosAdmin();
+await carregarTemasAdmin();
+await carregarTemasNoFormulario();
+await carregarPainel();
 
   return true;
 }
