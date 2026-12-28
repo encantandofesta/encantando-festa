@@ -1,0 +1,58 @@
+
+// ENCANTANDO FESTA
+// Exibição dos produtos na loja
+
+document.addEventListener("DOMContentLoaded", function () {
+  const vitrine = document.querySelector("#produtos");
+
+  if (!vitrine) return;
+
+  vitrine.innerHTML = `
+    <h2>Nossos produtos</h2>
+    <p>Escolha seus personalizados favoritos!</p>
+
+    <div class="categorias">
+      ${categorias.map(categoria => `
+        <button onclick="filtrarProdutos('${categoria}')">
+          ${categoria}
+        </button>
+      `).join("")}
+    </div>
+
+    <div class="lista-produtos" id="lista-produtos"></div>
+  `;
+
+  mostrarProdutos(produtos);
+});
+
+function mostrarProdutos(lista) {
+  const vitrine = document.querySelector("#lista-produtos");
+
+  if (!vitrine) return;
+
+  vitrine.innerHTML = lista.map(produto => `
+    <article class="produto">
+      <div class="produto-imagem">🎀</div>
+      <h3>${produto.nome}</h3>
+      <p>${produto.descricao}</p>
+      <strong>
+        ${produto.preco > 0
+          ? produto.preco.toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL"
+            })
+          : "Consulte o preço"}
+      </strong>
+    </article>
+  `).join("");
+}
+
+function filtrarProdutos(categoria) {
+  if (categoria === "Todos") {
+    mostrarProdutos(produtos);
+  } else {
+    mostrarProdutos(
+      produtos.filter(p => p.categoria === categoria)
+    );
+  }
+}
