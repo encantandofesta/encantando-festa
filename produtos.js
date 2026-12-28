@@ -1,11 +1,23 @@
 
 // ENCANTANDO FESTA
-// Vitrine com escolha de kits, quantidades e preços
+// Vitrine com escolha de kits, quantidades, preços e pesquisa
 
 let produtos = [];
 let categoriaSelecionada = "Todos";
+let termoPesquisa = "";
 
-document.addEventListener("DOMContentLoaded", carregarProdutos);
+document.addEventListener("DOMContentLoaded", () => {
+  carregarProdutos();
+
+  const campoPesquisa = document.getElementById("pesquisa-produtos");
+
+  if (campoPesquisa) {
+    campoPesquisa.addEventListener("input", () => {
+      termoPesquisa = campoPesquisa.value;
+      mostrarProdutos();
+    });
+  }
+});
 
 function escaparTexto(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -22,6 +34,14 @@ function dinheiroProduto(valor) {
     style: "currency",
     currency: "BRL"
   });
+}
+
+function normalizarPesquisa(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 async function carregarProdutos() {
@@ -103,12 +123,23 @@ function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
   if (!vitrine) return;
 
-  const lista = categoriaSelecionada === "Todos"
+  let lista = categoriaSelecionada === "Todos"
     ? produtos
     : produtos.filter(p => p.categoria === categoriaSelecionada);
 
+  const busca = normalizarPesquisa(termoPesquisa);
+
+  if (busca) {
+    lista = lista.filter(produto => {
+      const nome = normalizarPesquisa(produto.nome);
+      const descricao = normalizarPesquisa(produto.descricao);
+
+      return nome.includes(busca) || descricao.includes(busca);
+    });
+  }
+
   if (!lista.length) {
-    vitrine.innerHTML = "<p>Nenhum produto encontrado.</p>";
+    vitrine.innerHTML = "<p>Nenhum produto encontrado. Tente outra pesquisa. 🎀</p>";
     return;
   }
 
