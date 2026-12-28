@@ -290,14 +290,33 @@ if (nomeModelo === "kits festa") {
     "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
 } else if (nomeModelo === "kit festa clássico premium") {
   descricao.value =
-    "Para quem ama uma decoração sofisticada e cheia de detalhes! Com acabamentos especiais e delicados para deixar sua festa ainda mais elegante e encantadora. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕✨";
-}
-      document.getElementById("descricao-produto").value =
+
+    document.getElementById("modelo-kit")
+  .addEventListener("change", function() {
+    const modelo = modelosKits.find(
+      item => String(item.id) === this.value
+    );
+
+    if (!modelo) return;
+
+    const lista = document.getElementById("lista-kits");
+    lista.replaceChildren();
+
+    (modelo.opcoes || []).forEach(opcao => {
+      adicionarCampoKit(opcao.quantidade, opcao.preco);
+    });
+
+    const nomeModelo = modelo.nome.trim().toLowerCase();
+    const descricao = document.getElementById("descricao-produto");
+
+    if (nomeModelo === "kits festa") {
+      descricao.value =
         "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
+    } else if (nomeModelo === "kit festa clássico premium") {
+      descricao.value =
+        "Para quem ama uma decoração sofisticada e cheia de detalhes! Com acabamentos especiais e delicados para deixar sua festa ainda mais elegante e encantadora. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕✨";
     }
   });
-
-document.getElementById("btn-salvar-modelo-kit")
   .addEventListener("click", async () => {
     const nome = document.getElementById("nome-modelo-kit").value.trim();
     const opcoes = obterOpcoesKits();
