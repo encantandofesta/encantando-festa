@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -16,37 +16,30 @@
 
 <main class="container">
 
-  <!-- LOGIN -->
   <section class="carrinho" id="area-login">
     <h2>Área da proprietária</h2>
     <p>Entre com seu e-mail e senha para administrar sua loja.</p>
-
     <form id="form-login">
       <label for="email-login">Seu e-mail</label>
       <input type="email" id="email-login" required>
-
       <label for="senha-login">Sua senha</label>
       <input type="password" id="senha-login" required>
-
       <button type="submit">Entrar no painel</button>
     </form>
-
     <div id="mensagem-login"></div>
   </section>
 
-  <!-- PAINEL -->
   <section id="painel-admin" hidden>
-
     <div class="carrinho">
       <h2>Bem-vinda à administração! 🎀</h2>
       <p>Gerencie sua loja em um só lugar.</p>
       <button type="button" id="btn-sair">Sair do painel</button>
     </div>
 
-    <!-- MENU -->
     <nav class="menu">
       <a href="#inicio-admin">Início</a>
       <a href="#produtos-admin">Produtos</a>
+      <a href="#temas-admin">Temas da Festa</a>
       <a href="#pedidos-admin">Pedidos</a>
       <a href="#clientes-admin">Clientes</a>
       <a href="#financeiro-admin">Financeiro</a>
@@ -55,7 +48,6 @@
       <a href="#cupons-admin">Cupons</a>
     </nav>
 
-    <!-- INÍCIO -->
     <section class="carrinho" id="inicio-admin">
       <h2>Visão geral da loja</h2>
       <div id="resumo-dashboard">
@@ -63,13 +55,10 @@
       </div>
     </section>
 
-    <!-- PRODUTOS -->
     <section class="carrinho" id="produtos-admin">
       <h2>🎁 Produtos</h2>
       <h3>Cadastrar novo produto</h3>
-
       <form id="form-produto">
-
         <label for="nome-produto">Nome do produto</label>
         <input type="text" id="nome-produto" required>
 
@@ -89,93 +78,84 @@
           <select id="modelo-kit">
             <option value="">Escolher modelo salvo</option>
           </select>
-
           <div id="lista-kits"></div>
-
-          <button type="button" id="btn-adicionar-kit">
-            + Adicionar opção de kit
-          </button>
-
+          <button type="button" id="btn-adicionar-kit">+ Adicionar opção de kit</button>
           <label for="nome-modelo-kit">Nome para salvar este modelo</label>
-          <input type="text" id="nome-modelo-kit"
-                 placeholder="Ex.: Kits festa">
-
-          <button type="button" id="btn-salvar-modelo-kit">
-            Salvar modelo de kits
-          </button>
+          <input type="text" id="nome-modelo-kit" placeholder="Ex.: Kits festa">
+          <button type="button" id="btn-salvar-modelo-kit">Salvar modelo de kits</button>
         </div>
 
         <label for="categoria-produto">Categoria</label>
-        <input type="text" id="categoria-produto"
-               list="categorias-salvas" required
-               placeholder="Digite ou escolha uma categoria">
-
+        <input type="text" id="categoria-produto" list="categorias-salvas" required placeholder="Digite ou escolha uma categoria">
         <datalist id="categorias-salvas"></datalist>
 
         <label for="descricao-produto">Descrição</label>
         <textarea id="descricao-produto"></textarea>
 
         <label for="foto-produto">Foto do produto</label>
-        <input type="file" id="foto-produto"
-               accept="image/*" required>
+        <input type="file" id="foto-produto" accept="image/*" required>
 
         <button type="submit">Cadastrar produto</button>
       </form>
 
       <div id="mensagem-admin"></div>
-
       <h3>Produtos cadastrados</h3>
       <div id="lista-admin"></div>
     </section>
 
-    <!-- PEDIDOS -->
+    <!-- TEMAS DA FESTA -->
+    <section class="carrinho" id="temas-admin">
+      <h2>🎈 Temas da Festa</h2>
+      <p>Cadastre os temas que suas clientes poderão escolher na loja.</p>
+
+      <form id="form-tema">
+        <label for="nome-tema">Nome do tema</label>
+        <input type="text" id="nome-tema" placeholder="Ex.: Princesas" required>
+
+        <label for="foto-tema">Imagem do tema</label>
+        <input type="file" id="foto-tema" accept="image/*" required>
+
+        <label for="mensagem-tema">Descrição do tema</label>
+        <textarea id="mensagem-tema" placeholder="Descreva o tema (opcional)"></textarea>
+
+        <button type="submit">Cadastrar tema</button>
+      </form>
+
+      <div id="mensagem-tema"></div>
+
+      <h3>Temas cadastrados</h3>
+      <div id="lista-temas">Os temas cadastrados aparecerão aqui.</div>
+    </section>
+
     <section class="carrinho" id="pedidos-admin">
       <h2>📦 Pedidos e orçamentos</h2>
-      <div id="lista-pedidos">
-        Os pedidos aparecerão aqui.
-      </div>
+      <div id="lista-pedidos">Os pedidos aparecerão aqui.</div>
     </section>
 
-    <!-- CLIENTES -->
     <section class="carrinho" id="clientes-admin">
       <h2>👩 Clientes</h2>
-      <div id="lista-clientes">
-        Os clientes cadastrados aparecerão aqui.
-      </div>
+      <div id="lista-clientes">Os clientes cadastrados aparecerão aqui.</div>
     </section>
 
-    <!-- FINANCEIRO -->
     <section class="carrinho" id="financeiro-admin">
       <h2>💰 Financeiro</h2>
-      <div id="resumo-financeiro">
-        O resumo financeiro aparecerá aqui.
-      </div>
+      <div id="resumo-financeiro">O resumo financeiro aparecerá aqui.</div>
     </section>
 
-    <!-- RELATÓRIOS -->
     <section class="carrinho" id="relatorios-admin">
       <h2>📊 Relatórios de vendas</h2>
-      <div id="relatorio-vendas">
-        Os relatórios aparecerão aqui.
-      </div>
+      <div id="relatorio-vendas">Os relatórios aparecerão aqui.</div>
     </section>
 
-    <!-- VISITAS -->
     <section class="carrinho" id="visitas-admin">
       <h2>👀 Visitas à loja</h2>
-      <div id="resumo-visitas">
-        Os dados de visitas aparecerão aqui.
-      </div>
+      <div id="resumo-visitas">Os dados de visitas aparecerão aqui.</div>
     </section>
 
-    <!-- CUPONS -->
     <section class="carrinho" id="cupons-admin">
       <h2>🏷️ Cupons de desconto</h2>
-      <div id="lista-cupons">
-        Seus cupons aparecerão aqui.
-      </div>
+      <div id="lista-cupons">Seus cupons aparecerão aqui.</div>
     </section>
-
   </section>
 </main>
 
@@ -185,3 +165,4 @@
 
 </body>
 </html>
+```
