@@ -1,88 +1,22 @@
 
 // ENCANTANDO FESTA
-// Vitrine pública conectada ao Supabase
+// Vitrine, detalhes dos produtos e escolha de quantidade
 
 let produtos = [];
 let categoriaSelecionada = "Todos";
 
-document.addEventListener("DOMContentLoaded", carregarProdutos);
+document.addEventListener("DOMContentLoaded", () => {
+  carregarProdutos();
+});
 
-async function carregarProdutos() {
-  const vitrine = document.getElementById("lista-produtos");
-  const filtros = document.getElementById("filtros-categorias");
-
-  if (!vitrine) return;
-
-  vitrine.textContent = "Carregando produtos...";
-
-  try {
-    const { data, error } = await supabaseClient
-      .from("produtos")
-      .select("*")
-      .eq("ativo", true)
-      .order("criado_em", { ascending: false });
-
-    if (error) throw error;
-
-    produtos = data || [];
-
-    criarFiltros();
-    mostrarProdutos();
-
-  } catch (erro) {
-    console.error("Erro ao carregar produtos:", erro);
-    vitrine.textContent =
-      "Não foi possível carregar os produtos. Tente novamente.";
-  }
-}
-
-function criarFiltros() {
-  const filtros = document.getElementById("filtros-categorias");
-
-  if (!filtros) return;
-
-  filtros.replaceChildren();
-
-  const categoriasProdutos = [
-    "Todos",
-    ...new Set(produtos.map(p => p.categoria).filter(Boolean))
-  ];
-
-  categoriasProdutos.forEach(categoria => {
-    const botao = document.createElement("button");
-
-    botao.type = "button";
-    botao.className = "filtro-btn";
-    botao.textContent = categoria;
-
-    if (categoria === categoriaSelecionada) {
-      botao.classList.add("ativo");
-    }
-
-    botao.addEventListener("click", () => {
-      categoriaSelecionada = categoria;
-      criarFiltros();
-      mostrarProdutos();
-    });
-
-    filtros.appendChild(botao);
-  });
-}
-
-function formatarPrecoProduto(produto) {
-  if (produto.tipo_preco === "kit" && produto.opcoes_kit?.length) {
-    const menorPreco = Math.min(
-      ...produto.opcoes_kit.map(opcao => Number(opcao.preco))
-    );
-
-    return `A partir de ${dinheiroProduto(menorPreco)}`;
-  }
-
-  if (Number(produto.preco) <= 0) {
-    return "Preço sob consulta";
-  }
-
-  return dinheiroProduto(produto.preco);
+function escaparTexto(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[caractere]);
 }
 
 function dinheiroProduto(valor) {
@@ -92,197 +26,294 @@ function dinheiroProduto(valor) {
   });
 }
 
-function mostrarProdutos() {
+async function carregarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
 
-  if (!vitrine) return;
+  if (vitrine) {
+    vitrine.innerHTML = "<p>Carregando produtos...</p>";
+  }
 
-  vitrine.replaceChildren();
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("*")
+    .eq("ativo", true)
+    .order("criado_em", { ascending: false });
 
-  const encontrados = produtos.filter(produto =>
-    categoriaSelecionada === "Todos" ||
-    produto.categoria === categoriaSelecionada
-  );
+  if (error) {
+    console.error("Erro ao carregar produtos:", error);
 
-  if (!encontrados.length) {
-    vitrine.textContent = "Nenhum produto encontrado nesta categoria.";
+    if (vitrine) {
+      vitrine.innerHTML = "<p>Não foi possível carregar os produtos.</p>";
+    }
     return;
   }
 
-  encontrados.forEach(produto => {
-    const card = document.createElement("article");
-    card.className = "produto";
+  produtos = data || [];
 
-    const imagemCaixa = document.createElement("div");
-    imagemCaixa.className = "produto-imagem";
+  carregarFiltros();
+  mostrarProdutos();
+}
 
-    if (produto.imagem) {
-      const imagem = document.createElement("img");
-      imagem.src = produto.imagem;
-      imagem.alt = produto.nome;
-      imagem.loading = "lazy";
-      imagem.onerror = () => {
-        imagem.remove();
-        imagemCaixa.textContent = "🎁";
-      };
-      imagemCaixa.appendChild(imagem);
-    } else {
-      imagemCaixa.textContent = "🎁";
-    }
+function carregarFiltros() {
+  const area = document.getElementById("filtros-categorias");
+  if (!area) return;
 
-    const categoria = document.createElement("small");
-    categoria.textContent = produto.categoria || "Personalizado";
+  const categorias = [
+    "Todos",
+    ...new Set(produtos.map(p => p.categoria).filter(Boolean))
+  ];
 
-    const nome = document.createElement("h3");
-    nome.textContent = produto.nome;
+  area.innerHTML = categorias.map(categoria => `
+    <button
+      class="filtro-btn ${categoria === categoriaSelecionada ? "ativo" : ""}"
+      data-categoria="${escaparTexto(categoria)}"
+      type="button">
+      ${escaparTexto(categoria)}
+    </button>
+  `).join("");
 
-    const descricao = document.createElement("p");
-    descricao.textContent = produto.descricao || "Produto personalizado.";
-
-    const preco = document.createElement("strong");
-    preco.textContent = formatarPrecoProduto(produto);
-
-    const detalhes = document.createElement("button");
-    detalhes.type = "button";
-    detalhes.textContent = "Ver detalhes";
-    detalhes.addEventListener("click", () => abrirDetalhesProduto(produto.id));
-
-    const adicionar = document.createElement("button");
-    adicionar.type = "button";
-    adicionar.textContent = "Adicionar ao carrinho";
-    adicionar.addEventListener("click", () => {
-      if (typeof adicionarCarrinho === "function") {
-        adicionarCarrinho(produto.id);
-      } else {
-        alert("O carrinho ainda está carregando. Tente novamente.");
-      }
+  area.querySelectorAll("button").forEach(botao => {
+    botao.addEventListener("click", () => {
+      categoriaSelecionada = botao.dataset.categoria;
+      carregarFiltros();
+      mostrarProdutos();
     });
+  });
+}
 
-    card.append(
-      imagemCaixa,
-      categoria,
-      nome,
-      descricao,
-      preco,
-      detalhes,
-      adicionar
-    );
+function mostrarProdutos() {
+  const vitrine = document.getElementById("lista-produtos");
+  if (!vitrine) return;
 
-    vitrine.appendChild(card);
+  const lista = categoriaSelecionada === "Todos"
+    ? produtos
+    : produtos.filter(p => p.categoria === categoriaSelecionada);
+
+  if (!lista.length) {
+    vitrine.innerHTML = "<p>Nenhum produto encontrado.</p>";
+    return;
+  }
+
+  vitrine.innerHTML = lista.map(produto => `
+    <article class="produto">
+      <button
+        type="button"
+        class="produto-foto-btn"
+        data-detalhe="${produto.id}"
+        aria-label="Ver detalhes de ${escaparTexto(produto.nome)}"
+        style="border:0;background:none;padding:0;width:100%;cursor:pointer">
+
+        <img
+          class="produto-imagem"
+          src="${escaparTexto(produto.imagem || "")}"
+          alt="${escaparTexto(produto.nome)}"
+          style="cursor:pointer">
+      </button>
+
+      <h3>${escaparTexto(produto.nome)}</h3>
+
+      <p>${escaparTexto(produto.descricao || "")}</p>
+
+      <strong>${dinheiroProduto(produto.preco)}</strong>
+
+      <button
+        type="button"
+        class="botao"
+        data-detalhe="${produto.id}">
+        Ver detalhes e escolher quantidade
+      </button>
+    </article>
+  `).join("");
+
+  vitrine.querySelectorAll("[data-detalhe]").forEach(botao => {
+    botao.addEventListener("click", () => {
+      abrirDetalhesProduto(botao.dataset.detalhe);
+    });
   });
 }
 
 function abrirDetalhesProduto(id) {
   const produto = produtos.find(p => String(p.id) === String(id));
-
   if (!produto) return;
 
-  let modal = document.getElementById("modal-produto");
+  fecharDetalhesProduto();
 
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = "modal-produto";
+  const modal = document.createElement("div");
+  modal.id = "modal-detalhes-produto";
 
-    Object.assign(modal.style, {
-      position: "fixed",
-      inset: "0",
-      background: "rgba(0,0,0,0.55)",
-      zIndex: "999",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: "20px",
-      overflowY: "auto"
-    });
+  modal.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.65);
+    z-index:9999;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:15px;
+    overflow-y:auto;
+  `;
 
-    document.body.appendChild(modal);
+  modal.innerHTML = `
+    <div style="
+      background:white;
+      border-radius:16px;
+      padding:20px;
+      width:100%;
+      max-width:450px;
+      max-height:90vh;
+      overflow-y:auto;
+      position:relative;
+      text-align:center;
+    ">
+      <button
+        type="button"
+        id="fechar-modal-produto"
+        aria-label="Fechar"
+        style="
+          position:absolute;
+          right:12px;
+          top:8px;
+          border:0;
+          background:none;
+          font-size:28px;
+          cursor:pointer;
+        ">×</button>
+
+      <img
+        src="${escaparTexto(produto.imagem || "")}"
+        alt="${escaparTexto(produto.nome)}"
+        style="
+          width:100%;
+          max-height:280px;
+          object-fit:contain;
+          border-radius:12px;
+          margin-top:20px;
+        ">
+
+      <h2>${escaparTexto(produto.nome)}</h2>
+
+      <p>${escaparTexto(produto.descricao || "")}</p>
+
+      <strong style="font-size:22px;color:#c76ba8">
+        ${dinheiroProduto(produto.preco)}
+      </strong>
+
+      <div style="margin:20px 0">
+        <label for="quantidade-produto">
+          **Escolha a quantidade:**
+        </label>
+
+        <div style="
+          display:flex;
+          justify-content:center;
+          align-items:center;
+          gap:15px;
+          margin-top:12px;
+        ">
+          <button type="button" id="diminuir-quantidade"
+            class="botao">−</button>
+
+          <input
+            id="quantidade-produto"
+            type="number"
+            min="1"
+            step="1"
+            value="1"
+            style="
+              width:75px;
+              padding:10px;
+              text-align:center;
+              font-size:18px;
+            ">
+
+          <button type="button" id="aumentar-quantidade"
+            class="botao">+</button>
+        </div>
+      </div>
+
+      <p>
+        Subtotal:
+        <strong id="subtotal-produto">
+          ${dinheiroProduto(produto.preco)}
+        </strong>
+      </p>
+
+      <button
+        type="button"
+        id="adicionar-produto-modal"
+        class="botao botao-whatsapp"
+        style="width:100%">
+        Adicionar ao carrinho 🎀
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const campoQuantidade = modal.querySelector("#quantidade-produto");
+  const subtotal = modal.querySelector("#subtotal-produto");
+
+  function atualizarSubtotal() {
+    let quantidade = parseInt(campoQuantidade.value, 10);
+
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
+      quantidade = 1;
+      campoQuantidade.value = 1;
+    }
+
+    subtotal.textContent = dinheiroProduto(
+      Number(produto.preco || 0) * quantidade
+    );
   }
 
-  modal.replaceChildren();
-
-  const caixa = document.createElement("div");
-
-  Object.assign(caixa.style, {
-    background: "white",
-    borderRadius: "16px",
-    padding: "24px",
-    maxWidth: "450px",
-    width: "100%",
-    maxHeight: "90vh",
-    overflowY: "auto",
-    color: "#633d59",
-    textAlign: "center"
+  modal.querySelector("#diminuir-quantidade").addEventListener("click", () => {
+    campoQuantidade.value = Math.max(
+      1,
+      (parseInt(campoQuantidade.value, 10) || 1) - 1
+    );
+    atualizarSubtotal();
   });
 
-  const fechar = document.createElement("button");
-  fechar.type = "button";
-  fechar.textContent = "Fechar";
-  fechar.addEventListener("click", () => modal.remove());
+  modal.querySelector("#aumentar-quantidade").addEventListener("click", () => {
+    campoQuantidade.value = (parseInt(campoQuantidade.value, 10) || 1) + 1;
+    atualizarSubtotal();
+  });
 
-  const nome = document.createElement("h2");
-  nome.textContent = produto.nome;
+  campoQuantidade.addEventListener("input", atualizarSubtotal);
 
-  const descricao = document.createElement("p");
-  descricao.textContent = produto.descricao || "Produto personalizado.";
+  modal.querySelector("#fechar-modal-produto").addEventListener("click", fecharDetalhesProduto);
 
-  const preco = document.createElement("strong");
-  preco.textContent = formatarPrecoProduto(produto);
-
-  caixa.append(fechar);
-
-  if (produto.imagem) {
-    const imagem = document.createElement("img");
-    imagem.src = produto.imagem;
-    imagem.alt = produto.nome;
-
-    Object.assign(imagem.style, {
-      width: "100%",
-      maxHeight: "250px",
-      objectFit: "contain",
-      borderRadius: "12px"
-    });
-
-    caixa.appendChild(imagem);
-  }
-
-  caixa.append(nome, descricao, preco);
-
-  if (produto.tipo_preco === "kit" && produto.opcoes_kit?.length) {
-    const titulo = document.createElement("h3");
-    titulo.textContent = "Escolha uma opção de kit";
-    caixa.appendChild(titulo);
-
-    produto.opcoes_kit.forEach(opcao => {
-      const botao = document.createElement("button");
-      botao.type = "button";
-      botao.style.margin = "5px";
-      botao.textContent =
-        `${opcao.quantidade} peças - ${dinheiroProduto(opcao.preco)}`;
-
-      botao.addEventListener("click", () => {
-        alert("A escolha de kits será integrada ao carrinho na próxima etapa.");
-      });
-
-      caixa.appendChild(botao);
-    });
-  }
-
-  const adicionar = document.createElement("button");
-  adicionar.type = "button";
-  adicionar.className = "botao";
-  adicionar.textContent = "Adicionar ao carrinho";
-
-  adicionar.addEventListener("click", () => {
-    if (typeof adicionarCarrinho === "function") {
-      adicionarCarrinho(produto.id);
-      modal.remove();
+  modal.addEventListener("click", evento => {
+    if (evento.target === modal) {
+      fecharDetalhesProduto();
     }
   });
 
-  caixa.appendChild(adicionar);
-  modal.appendChild(caixa);
+  modal.querySelector("#adicionar-produto-modal").addEventListener("click", () => {
+    const quantidade = Math.max(
+      1,
+      parseInt(campoQuantidade.value, 10) || 1
+    );
 
-  modal.addEventListener("click", evento => {
-    if (evento.target === modal) modal.remove();
+    if (typeof adicionarCarrinho !== "function") {
+      alert("Não foi possível acessar o carrinho. Atualize a página.");
+      return;
+    }
+
+    for (let i = 0; i < quantidade; i++) {
+      adicionarCarrinho(produto.id);
+    }
+
+    fecharDetalhesProduto();
+
+    const carrinho = document.getElementById("carrinho");
+    if (carrinho) {
+      carrinho.scrollIntoView({ behavior: "smooth" });
+    }
   });
+}
+
+function fecharDetalhesProduto() {
+  const modal = document.getElementById("modal-detalhes-produto");
+  if (modal) modal.remove();
 }
