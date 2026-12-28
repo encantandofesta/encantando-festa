@@ -282,7 +282,16 @@ document.getElementById("modelo-kit")
       adicionarCampoKit(opcao.quantidade, opcao.preco);
     });
 
-    if (modelo.nome.trim().toLowerCase() === "kits festa") {
+   const nomeModelo = modelo.nome.trim().toLowerCase();
+const descricao = document.getElementById("descricao-produto");
+
+if (nomeModelo === "kits festa") {
+  descricao.value =
+    "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
+} else if (nomeModelo === "kit festa clássico premium") {
+  descricao.value =
+    "Para quem ama uma decoração sofisticada e cheia de detalhes! Com acabamentos especiais e delicados para deixar sua festa ainda mais elegante e encantadora. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕✨";
+}
       document.getElementById("descricao-produto").value =
         "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
     }
