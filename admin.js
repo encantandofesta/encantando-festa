@@ -439,7 +439,20 @@ async function listarProdutosAdmin() {
   data.forEach(produto => {
     const item = document.createElement("div");
     item.className = "produto";
+const foto = document.createElement("img");
+foto.src = produto.imagem || "";
+foto.alt = `Foto de ${produto.nome}`;
+foto.style.width = "150px";
+foto.style.height = "150px";
+foto.style.objectFit = "cover";
+foto.style.borderRadius = "12px";
+foto.style.display = "block";
+foto.style.marginBottom = "12px";
+foto.onerror = () => foto.remove();
 
+if (produto.imagem) {
+  item.appendChild(foto);
+}
     const titulo = elemento("h3", produto.nome);
     const detalhes = elemento("p");
 
