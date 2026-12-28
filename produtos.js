@@ -35,5 +35,21 @@ const produtos = [
     preco: 0,
     descricao: "Kit especial para deixar sua festa ainda mais bonita.",
     imagem: "imagens/kit-festa.jpg"
+  },
+  {
+    id: 4,
+    nome: "Lembrancinha Personalizada",
+    categoria: "Lembrancinhas",
+    preco: 0,
+    descricao: "Uma lembrança especial para seus convidados.",
+    imagem: "imagens/lembrancinha.jpg"
+  },
+  {
+    id: 5,
+    nome: "Papelaria Personalizada",
+    categoria: "Papelaria Personalizada",
+    preco: 0,
+    descricao: "Itens de papelaria feitos com o tema da sua comemoração.",
+    imagem: "imagens/papelaria.jpg"
   }
 ];
