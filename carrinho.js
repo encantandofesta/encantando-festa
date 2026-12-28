@@ -1,6 +1,6 @@
 
 // ENCANTANDO FESTA
-// Carrinho, registro de pedidos e WhatsApp
+// Carrinho, finalização, registro de pedidos e WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
 
@@ -24,10 +24,14 @@ function formatarDinheiro(valor) {
 }
 
 function adicionarCarrinho(id) {
-  const produto = produtos.find(p => p.id === id);
-  if (!produto) return;
+  const produto = produtos.find(p => String(p.id) === String(id));
 
-  const existente = carrinho.find(item => item.id === id);
+  if (!produto) {
+    alert("Produto não encontrado.");
+    return;
+  }
+
+  const existente = carrinho.find(item => String(item.id) === String(id));
 
   if (existente) {
     existente.quantidade++;
@@ -36,15 +40,19 @@ function adicionarCarrinho(id) {
   }
 
   atualizarCarrinho();
+
+  document.getElementById("carrinho")?.scrollIntoView({
+    behavior: "smooth"
+  });
 }
 
 function removerCarrinho(id) {
-  carrinho = carrinho.filter(item => item.id !== id);
+  carrinho = carrinho.filter(item => String(item.id) !== String(id));
   atualizarCarrinho();
 }
 
 function alterarQuantidade(id, quantidade) {
-  const item = carrinho.find(p => p.id === id);
+  const item = carrinho.find(p => String(p.id) === String(id));
   if (!item) return;
 
   if (quantidade <= 0) {
@@ -56,23 +64,41 @@ function alterarQuantidade(id, quantidade) {
   atualizarCarrinho();
 }
 
+function mostrarFinalizacao() {
+  if (carrinho.length === 0) {
+    alert("Adicione pelo menos um produto ao carrinho.");
+    return;
+  }
+
+  const dados = document.getElementById("dados-pedido");
+  const botao = document.getElementById("botao-continuar");
+
+  if (dados) dados.hidden = false;
+  if (botao) botao.hidden = true;
+
+  dados?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function atualizarCarrinho() {
   const lista = document.getElementById("itens-carrinho");
   const total = document.getElementById("total-carrinho");
   const quantidade = document.getElementById("quantidade-carrinho");
+  const secaoCarrinho = document.getElementById("carrinho");
+  const dados = document.getElementById("dados-pedido");
+  const botaoContinuar = document.getElementById("botao-continuar");
 
   const totalItens = carrinho.reduce(
     (soma, item) => soma + item.quantidade, 0
   );
 
   const valorTotal = carrinho.reduce(
-    (soma, item) => soma + item.preco * item.quantidade, 0
+    (soma, item) => soma + Number(item.preco || 0) * item.quantidade, 0
   );
 
   if (quantidade) quantidade.textContent = totalItens;
 
   if (total) {
-    const consulta = carrinho.some(item => item.preco <= 0);
+    const consulta = carrinho.some(item => Number(item.preco) <= 0);
     total.textContent = formatarDinheiro(valorTotal) +
       (consulta ? " + itens sob consulta" : "");
   }
@@ -85,40 +111,64 @@ function atualizarCarrinho() {
         Seu carrinho está vazio. Escolha seus produtos! 🎀
       </p>
     `;
+
+    if (secaoCarrinho) secaoCarrinho.hidden = true;
+    if (dados) dados.hidden = true;
+    if (botaoContinuar) botaoContinuar.hidden = false;
+
     return;
   }
+
+  if (secaoCarrinho) secaoCarrinho.hidden = false;
+  if (dados) dados.hidden = true;
+  if (botaoContinuar) botaoContinuar.hidden = false;
 
   lista.innerHTML = carrinho.map(item => `
     <div class="item-carrinho">
       <strong>${escaparHTML(item.nome)}</strong>
-      <p>${item.preco > 0
-        ? formatarDinheiro(item.preco * item.quantidade)
-        : "Preço sob consulta"}</p>
+
+      <p>
+        ${Number(item.preco) > 0
+          ? formatarDinheiro(Number(item.preco) * item.quantidade)
+          : "Preço sob consulta"}
+      </p>
+
       <p>Quantidade: ${item.quantidade}</p>
-      <button onclick="alterarQuantidade(${Number(item.id)}, ${item.quantidade + 1})">+</button>
-      <button onclick="alterarQuantidade(${Number(item.id)}, ${item.quantidade - 1})">-</button>
-      <button onclick="removerCarrinho(${Number(item.id)})">Remover</button>
+
+      <button type="button"
+        onclick="alterarQuantidade('${escaparHTML(item.id)}', ${item.quantidade + 1})">
+        +
+      </button>
+
+      <button type="button"
+        onclick="alterarQuantidade('${escaparHTML(item.id)}', ${item.quantidade - 1})">
+        -
+      </button>
+
+      <button type="button"
+        onclick="removerCarrinho('${escaparHTML(item.id)}')">
+        Remover
+      </button>
     </div>
   `).join("");
 }
 
 async function finalizarPedido() {
   if (carrinho.length === 0) {
-    alert("Seu carrinho está vazio. Escolha seus produtos!");
+    alert("Seu carrinho está vazio.");
     return;
   }
 
   const nome = document.getElementById("nome-cliente").value.trim();
   const whatsapp = document.getElementById("whatsapp-cliente").value.trim();
-  const tema = document.getElementById("tema-festa").value.trim();
   const nomeCrianca = document.getElementById("nome-crianca").value.trim();
   const idade = document.getElementById("idade-crianca").value;
-  const dataFesta = document.getElementById("data-festa").value;
+  const tema = document.getElementById("tema-festa").value.trim();
+  const pagamento = document.getElementById("forma-pagamento").value;
   const observacoes = document.getElementById("observacoes").value.trim();
 
-  if (!nome) {
-    alert("Informe seu nome.");
-    document.getElementById("nome-cliente").focus();
+  if (!nome || !whatsapp || !nomeCrianca || !idade || !tema || !pagamento) {
+    alert("Preencha todos os campos obrigatórios.");
     return;
   }
 
@@ -137,32 +187,34 @@ async function finalizarPedido() {
     botao.textContent = "Registrando pedido...";
   }
 
-  // Abre a janela durante o clique para evitar bloqueio do navegador.
   const janelaWhatsApp = window.open("about:blank", "_blank");
 
   const total = carrinho.reduce(
-    (soma, item) => soma + item.preco * item.quantidade, 0
+    (soma, item) => soma + Number(item.preco || 0) * item.quantidade, 0
   );
 
   const produtosPedido = carrinho.map(item => ({
     id: item.id,
     nome: item.nome,
     quantidade: item.quantidade,
-    preco: item.preco,
-    subtotal: item.preco * item.quantidade
+    preco: Number(item.preco || 0),
+    subtotal: Number(item.preco || 0) * item.quantidade
   }));
 
-  let detalhes = observacoes;
-
-  if (dataFesta) detalhes += `\nData da festa: ${dataFesta}`;
+  // A forma de pagamento fica registrada nas observações
+  // porque a tabela pedidos ainda não tem uma coluna própria.
+  const detalhes = [
+    `Forma de pagamento: ${pagamento}`,
+    observacoes ? `Observações: ${observacoes}` : ""
+  ].filter(Boolean).join("\n");
 
   const pedido = {
     cliente_nome: nome,
     cliente_whatsapp: whatsappLimpo,
     produtos: produtosPedido,
-    tema_festa: tema || null,
-    nome_crianca: nomeCrianca || null,
-    idade_crianca: idade ? Number(idade) : null,
+    tema_festa: tema,
+    nome_crianca: nomeCrianca,
+    idade_crianca: Number(idade),
     valor_total: total,
     observacoes: detalhes,
     status: "pedido_feito",
@@ -184,21 +236,23 @@ async function finalizarPedido() {
     produtosPedido.forEach(item => {
       mensagem += `\n- ${item.nome}`;
       mensagem += `\n  Quantidade: ${item.quantidade}`;
-      mensagem += `\n  Preço: ${item.preco > 0
+      mensagem += `\n  Valor: ${item.preco > 0
         ? formatarDinheiro(item.subtotal)
         : "A combinar"}\n`;
     });
 
     mensagem += `\n*Total:* ${formatarDinheiro(total)}`;
+    mensagem += `\n*WhatsApp:* ${whatsapp}`;
+    mensagem += `\n*Aniversariante:* ${nomeCrianca}`;
+    mensagem += `\n*Idade:* ${idade} anos`;
+    mensagem += `\n*Tema:* ${tema}`;
+    mensagem += `\n*Pagamento:* ${pagamento}`;
 
-    mensagem += `\n*WhatsApp da cliente:* ${whatsapp}`;
-    if (tema) mensagem += `\n*Tema da festa:* ${tema}`;
-    if (nomeCrianca) mensagem += `\n*Nome da criança:* ${nomeCrianca}`;
-    if (idade) mensagem += `\n*Idade:* ${idade} anos`;
-    if (dataFesta) mensagem += `\n*Data da festa:* ${dataFesta}`;
-    if (observacoes) mensagem += `\n*Observações:* ${observacoes}`;
+    if (observacoes) {
+      mensagem += `\n*Observações:* ${observacoes}`;
+    }
 
-    mensagem += "\n\nAguardo o retorno. Obrigada!";
+    mensagem += "\n\nAguardo o retorno. Obrigada! 🎀";
 
     const link = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
 
@@ -208,7 +262,7 @@ async function finalizarPedido() {
       window.location.href = link;
     }
 
-    alert("Pedido registrado com sucesso! Envie a mensagem pelo WhatsApp.");
+    alert("Pedido registrado! Agora envie a mensagem pelo WhatsApp.");
 
   } catch (erro) {
     console.error("Erro ao registrar pedido:", erro);
@@ -217,8 +271,7 @@ async function finalizarPedido() {
       janelaWhatsApp.close();
     }
 
-    alert("Não foi possível registrar o pedido. Confira sua conexão e tente novamente.");
-
+    alert("Não foi possível registrar o pedido. Tente novamente.");
   } finally {
     if (botao) {
       botao.disabled = false;
