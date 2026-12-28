@@ -1,0 +1,97 @@
+
+/* ENCANTANDO FESTA - ESTILO DA LOJA */
+
+:root {
+  --rosa: #e9b9d8;
+  --rosa-escuro: #c76ba8;
+  --lilas: #d9c5f0;
+  --branco: #ffffff;
+  --texto: #633d59;
+  --fundo: #fff8fc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+header {
+  background: var(--rosa);
+  padding: 30px 15px;
+  text-align: center;
+}
+
+header h1 {
+  font-size: 34px;
+  margin: 0;
+}
+
+nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 18px;
+  background: var(--branco);
+}
+
+nav a {
+  color: var(--texto);
+  text-decoration: none;
+  font-weight: bold;
+}
+
+nav a:hover {
+  color: var(--rosa-escuro);
+}
+
+.banner {
+  text-align: center;
+  padding: 65px 20px;
+}
+
+.banner h2 {
+  font-size: 30px;
+  color: var(--rosa-escuro);
+}
+
+.botao {
+  display: inline-block;
+  background: var(--rosa-escuro);
+  color: white;
+  padding: 14px 28px;
+  border-radius: 30px;
+  text-decoration: none;
+  font-weight: bold;
+  transition: 0.3s;
+}
+
+.botao:hover {
+  background: var(--texto);
+}
+
+footer {
+  background: var(--rosa);
+  padding: 25px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  header h1 {
+    font-size: 27px;
+  }
+
+  .banner {
+    padding: 40px 15px;
+  }
+
+  .banner h2 {
+    font-size: 24px;
+  }
+}
