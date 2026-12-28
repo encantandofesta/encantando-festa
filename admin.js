@@ -291,7 +291,9 @@ if (nomeModelo === "kits festa") {
 } else if (nomeModelo === "kit festa clássico premium") {
   descricao.value =
 
-    document.getElementById("modelo-kit")
+// SELECIONAR MODELO DE KIT E PREENCHER DESCRIÇÃO
+
+document.getElementById("modelo-kit")
   .addEventListener("change", function() {
     const modelo = modelosKits.find(
       item => String(item.id) === this.value
@@ -317,6 +319,10 @@ if (nomeModelo === "kits festa") {
         "Para quem ama uma decoração sofisticada e cheia de detalhes! Com acabamentos especiais e delicados para deixar sua festa ainda mais elegante e encantadora. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕✨";
     }
   });
+
+// SALVAR MODELO DE KITS
+
+document.getElementById("btn-salvar-modelo-kit")
   .addEventListener("click", async () => {
     const nome = document.getElementById("nome-modelo-kit").value.trim();
     const opcoes = obterOpcoesKits();
@@ -345,8 +351,6 @@ if (nomeModelo === "kits festa") {
 
     await carregarModelosKits();
   });
-
-// CADASTRAR PRODUTO
 
 formularioProduto.addEventListener("submit", async event => {
   event.preventDefault();
