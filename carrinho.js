@@ -1,6 +1,6 @@
 
 // ENCANTANDO FESTA
-// Carrinho, finalização, registro de pedidos e WhatsApp
+// Carrinho com kits, variações de preço, pedidos e WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
 
@@ -23,7 +23,8 @@ function formatarDinheiro(valor) {
   });
 }
 
-function adicionarCarrinho(id) {
+// Adiciona produto ou kit ao carrinho
+function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
   const produto = produtos.find(p => String(p.id) === String(id));
 
   if (!produto) {
@@ -31,12 +32,40 @@ function adicionarCarrinho(id) {
     return;
   }
 
-  const existente = carrinho.find(item => String(item.id) === String(id));
+  const ehKit = produto.tipo_preco === "kit";
+
+  if (ehKit && !opcaoKit) {
+    alert("Escolha uma opção de kit antes de adicionar.");
+    return;
+  }
+
+  const preco = ehKit
+    ? Number(opcaoKit.preco)
+    : Number(produto.preco || 0);
+
+  const quantidadePecas = ehKit
+    ? Number(opcaoKit.quantidade)
+    : null;
+
+  const chave = ehKit
+    ? `${produto.id}-kit-${quantidadePecas}`
+    : `${produto.id}-unidade`;
+
+  const existente = carrinho.find(item => item.chave === chave);
 
   if (existente) {
-    existente.quantidade++;
+    existente.quantidade += Number(quantidade);
   } else {
-    carrinho.push({ ...produto, quantidade: 1 });
+    carrinho.push({
+      ...produto,
+      chave,
+      preco,
+      quantidade: Number(quantidade),
+      opcao_kit: ehKit ? {
+        quantidade: quantidadePecas,
+        preco
+      } : null
+    });
   }
 
   atualizarCarrinho();
@@ -46,17 +75,17 @@ function adicionarCarrinho(id) {
   });
 }
 
-function removerCarrinho(id) {
-  carrinho = carrinho.filter(item => String(item.id) !== String(id));
+function removerCarrinho(chave) {
+  carrinho = carrinho.filter(item => item.chave !== chave);
   atualizarCarrinho();
 }
 
-function alterarQuantidade(id, quantidade) {
-  const item = carrinho.find(p => String(p.id) === String(id));
+function alterarQuantidade(chave, quantidade) {
+  const item = carrinho.find(p => p.chave === chave);
   if (!item) return;
 
   if (quantidade <= 0) {
-    removerCarrinho(id);
+    removerCarrinho(chave);
     return;
   }
 
@@ -115,7 +144,6 @@ function atualizarCarrinho() {
     if (secaoCarrinho) secaoCarrinho.hidden = true;
     if (dados) dados.hidden = true;
     if (botaoContinuar) botaoContinuar.hidden = false;
-
     return;
   }
 
@@ -123,34 +151,44 @@ function atualizarCarrinho() {
   if (dados) dados.hidden = true;
   if (botaoContinuar) botaoContinuar.hidden = false;
 
-  lista.innerHTML = carrinho.map(item => `
-    <div class="item-carrinho">
-      <strong>${escaparHTML(item.nome)}</strong>
+  lista.innerHTML = carrinho.map(item => {
+    const subtotal = Number(item.preco || 0) * item.quantidade;
 
-      <p>
-        ${Number(item.preco) > 0
-          ? formatarDinheiro(Number(item.preco) * item.quantidade)
-          : "Preço sob consulta"}
-      </p>
+    return `
+      <div class="item-carrinho">
+        <strong>${escaparHTML(item.nome)}</strong>
 
-      <p>Quantidade: ${item.quantidade}</p>
+        ${item.opcao_kit ? `
+          <p>Kit com ${item.opcao_kit.quantidade} peças</p>
+        ` : ""}
 
-      <button type="button"
-        onclick="alterarQuantidade('${escaparHTML(item.id)}', ${item.quantidade + 1})">
-        +
-      </button>
+        <p>Preço por ${item.opcao_kit ? "kit" : "unidade"}:
+          ${formatarDinheiro(item.preco)}
+        </p>
 
-      <button type="button"
-        onclick="alterarQuantidade('${escaparHTML(item.id)}', ${item.quantidade - 1})">
-        -
-      </button>
+        <p>Quantidade de ${item.opcao_kit ? "kits" : "unidades"}:
+          ${item.quantidade}
+        </p>
 
-      <button type="button"
-        onclick="removerCarrinho('${escaparHTML(item.id)}')">
-        Remover
-      </button>
-    </div>
-  `).join("");
+        <p>Subtotal: <strong>${formatarDinheiro(subtotal)}</strong></p>
+
+        <button type="button"
+          onclick="alterarQuantidade('${escaparHTML(item.chave)}', ${item.quantidade + 1})">
+          +
+        </button>
+
+        <button type="button"
+          onclick="alterarQuantidade('${escaparHTML(item.chave)}', ${item.quantidade - 1})">
+          -
+        </button>
+
+        <button type="button"
+          onclick="removerCarrinho('${escaparHTML(item.chave)}')">
+          Remover
+        </button>
+      </div>
+    `;
+  }).join("");
 }
 
 async function finalizarPedido() {
@@ -198,11 +236,10 @@ async function finalizarPedido() {
     nome: item.nome,
     quantidade: item.quantidade,
     preco: Number(item.preco || 0),
-    subtotal: Number(item.preco || 0) * item.quantidade
+    subtotal: Number(item.preco || 0) * item.quantidade,
+    opcao_kit: item.opcao_kit
   }));
 
-  // A forma de pagamento fica registrada nas observações
-  // porque a tabela pedidos ainda não tem uma coluna própria.
   const detalhes = [
     `Forma de pagamento: ${pagamento}`,
     observacoes ? `Observações: ${observacoes}` : ""
@@ -235,10 +272,14 @@ async function finalizarPedido() {
 
     produtosPedido.forEach(item => {
       mensagem += `\n- ${item.nome}`;
+
+      if (item.opcao_kit) {
+        mensagem += `\n  Opção: Kit com ${item.opcao_kit.quantidade} peças`;
+      }
+
       mensagem += `\n  Quantidade: ${item.quantidade}`;
-      mensagem += `\n  Valor: ${item.preco > 0
-        ? formatarDinheiro(item.subtotal)
-        : "A combinar"}\n`;
+      mensagem += `\n  Preço: ${formatarDinheiro(item.preco)}`;
+      mensagem += `\n  Subtotal: ${formatarDinheiro(item.subtotal)}\n`;
     });
 
     mensagem += `\n*Total:* ${formatarDinheiro(total)}`;
