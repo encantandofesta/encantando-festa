@@ -13,8 +13,6 @@ const WHATSAPP_LOJA = "5579996260201";
 let modelosKits = [];
 let pedidosCarregados = [];
 
-function criarSeletorTemasProduto() {
-  if (document.getElementById("seletor-temas-produto")) return;
 
   const campo = document.createElement("div");
   campo.id = "seletor-temas-produto";
