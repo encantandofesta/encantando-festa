@@ -6,13 +6,6 @@ const WHATSAPP_NUMERO = "5579996260201";
 
 let carrinho = [];
 
-function formatarDinheiro(valor) {
-  return Number(valor || 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL"
-  });
-}
-
 function escaparHTML(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
     "&": "&amp;",
@@ -21,6 +14,13 @@ function escaparHTML(valor) {
     '"': "&quot;",
     "'": "&#039;"
   })[caractere]);
+}
+
+function formatarDinheiro(valor) {
+  return Number(valor || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
 }
 
 function adicionarCarrinho(id) {
@@ -109,12 +109,24 @@ async function finalizarPedido() {
   }
 
   const nome = document.getElementById("nome-cliente").value.trim();
+  const whatsapp = document.getElementById("whatsapp-cliente").value.trim();
+  const tema = document.getElementById("tema-festa").value.trim();
+  const nomeCrianca = document.getElementById("nome-crianca").value.trim();
+  const idade = document.getElementById("idade-crianca").value;
   const dataFesta = document.getElementById("data-festa").value;
   const observacoes = document.getElementById("observacoes").value.trim();
 
   if (!nome) {
-    alert("Por favor, informe seu nome.");
+    alert("Informe seu nome.");
     document.getElementById("nome-cliente").focus();
+    return;
+  }
+
+  const whatsappLimpo = whatsapp.replace(/\D/g, "");
+
+  if (whatsappLimpo.length < 10 || whatsappLimpo.length > 13) {
+    alert("Informe um WhatsApp válido com DDD.");
+    document.getElementById("whatsapp-cliente").focus();
     return;
   }
 
@@ -124,6 +136,9 @@ async function finalizarPedido() {
     botao.disabled = true;
     botao.textContent = "Registrando pedido...";
   }
+
+  // Abre a janela durante o clique para evitar bloqueio do navegador.
+  const janelaWhatsApp = window.open("about:blank", "_blank");
 
   const total = carrinho.reduce(
     (soma, item) => soma + item.preco * item.quantidade, 0
@@ -139,13 +154,15 @@ async function finalizarPedido() {
 
   let detalhes = observacoes;
 
-  if (dataFesta) {
-    detalhes += `\nData da festa: ${dataFesta}`;
-  }
+  if (dataFesta) detalhes += `\nData da festa: ${dataFesta}`;
 
   const pedido = {
     cliente_nome: nome,
+    cliente_whatsapp: whatsappLimpo,
     produtos: produtosPedido,
+    tema_festa: tema || null,
+    nome_crianca: nomeCrianca || null,
+    idade_crianca: idade ? Number(idade) : null,
     valor_total: total,
     observacoes: detalhes,
     status: "pedido_feito",
@@ -157,11 +174,7 @@ async function finalizarPedido() {
       .from("pedidos")
       .insert([pedido]);
 
-    if (error) {
-      console.error("Erro ao salvar pedido:", error);
-      alert("Não foi possível registrar seu pedido. Tente novamente.");
-      return;
-    }
+    if (error) throw error;
 
     let mensagem =
       `Olá! Meu nome é ${nome} e gostaria de fazer um pedido na Encantando Festa.\n\n`;
@@ -178,6 +191,10 @@ async function finalizarPedido() {
 
     mensagem += `\n*Total:* ${formatarDinheiro(total)}`;
 
+    mensagem += `\n*WhatsApp da cliente:* ${whatsapp}`;
+    if (tema) mensagem += `\n*Tema da festa:* ${tema}`;
+    if (nomeCrianca) mensagem += `\n*Nome da criança:* ${nomeCrianca}`;
+    if (idade) mensagem += `\n*Idade:* ${idade} anos`;
     if (dataFesta) mensagem += `\n*Data da festa:* ${dataFesta}`;
     if (observacoes) mensagem += `\n*Observações:* ${observacoes}`;
 
@@ -185,13 +202,23 @@ async function finalizarPedido() {
 
     const link = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
 
-    window.open(link, "_blank");
+    if (janelaWhatsApp && !janelaWhatsApp.closed) {
+      janelaWhatsApp.location.href = link;
+    } else {
+      window.location.href = link;
+    }
 
-    alert("Pedido registrado! Agora é só enviar a mensagem pelo WhatsApp.");
+    alert("Pedido registrado com sucesso! Envie a mensagem pelo WhatsApp.");
 
   } catch (erro) {
-    console.error("Erro inesperado:", erro);
-    alert("Ocorreu um erro ao registrar o pedido. Tente novamente.");
+    console.error("Erro ao registrar pedido:", erro);
+
+    if (janelaWhatsApp && !janelaWhatsApp.closed) {
+      janelaWhatsApp.close();
+    }
+
+    alert("Não foi possível registrar o pedido. Confira sua conexão e tente novamente.");
+
   } finally {
     if (botao) {
       botao.disabled = false;
