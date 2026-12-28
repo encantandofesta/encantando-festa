@@ -54,6 +54,167 @@ function pedidoEhVenda(pedido) {
   return !["orcamento", "cancelado"].includes(pedido.status);
 }
 
+// CATEGORIAS E BIBLIOTECA DE DESCRIÇÕES
+
+async function carregarSugestoesCategorias() {
+  const seletor = document.getElementById("categorias-salvas");
+
+  if (!seletor) return;
+
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("categoria");
+
+  if (error) {
+    console.error("Erro ao carregar categorias:", error);
+    return;
+  }
+
+  const categorias = [
+    ...new Set(
+      (data || [])
+        .map(item => String(item.categoria || "").trim())
+        .filter(Boolean)
+    )
+  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  seletor.replaceChildren();
+
+  categorias.forEach(categoria => {
+    const opcao = elemento("option");
+    opcao.value = categoria;
+    seletor.appendChild(opcao);
+  });
+}
+
+async function carregarDescricoesSalvas() {
+  const seletor = document.getElementById("descricao-salva");
+
+  if (!seletor) return;
+
+  const [resultadoProdutos, resultadoBiblioteca] = await Promise.all([
+    supabaseClient
+      .from("produtos")
+      .select("descricao"),
+
+    supabaseClient
+      .from("biblioteca_descricoes")
+      .select("descricao")
+      .order("criado_em", { ascending: false })
+  ]);
+
+  if (resultadoProdutos.error) {
+    console.error(
+      "Erro ao consultar descrições dos produtos:",
+      resultadoProdutos.error
+    );
+  }
+
+  if (resultadoBiblioteca.error) {
+    console.error(
+      "Erro ao consultar biblioteca:",
+      resultadoBiblioteca.error
+    );
+  }
+
+  const descricoesProdutos = (resultadoProdutos.data || [])
+    .map(item => String(item.descricao || "").trim())
+    .filter(Boolean);
+
+  const descricoesBiblioteca = (resultadoBiblioteca.data || [])
+    .map(item => String(item.descricao || "").trim())
+    .filter(Boolean);
+
+  const descricoes = [
+    ...new Set([
+      ...descricoesBiblioteca,
+      ...descricoesProdutos
+    ])
+  ];
+
+  // Importa descrições antigas para a biblioteca.
+  if (descricoesProdutos.length) {
+    const registros = [
+      ...new Set(descricoesProdutos)
+    ].map(descricao => ({ descricao }));
+
+    const { error } = await supabaseClient
+      .from("biblioteca_descricoes")
+      .upsert(registros, {
+        onConflict: "descricao",
+        ignoreDuplicates: true
+      });
+
+    if (error) {
+      console.warn(
+        "Não foi possível importar algumas descrições antigas:",
+        error
+      );
+    }
+  }
+
+  seletor.replaceChildren();
+
+  const inicial = elemento(
+    "option",
+    "Escolher uma descrição salva"
+  );
+
+  inicial.value = "";
+  seletor.appendChild(inicial);
+
+  descricoes.forEach(descricao => {
+    const opcao = elemento(
+      "option",
+      descricao.length > 85
+        ? descricao.substring(0, 85) + "..."
+        : descricao
+    );
+
+    opcao.value = descricao;
+    seletor.appendChild(opcao);
+  });
+}
+
+async function salvarDescricaoBiblioteca(descricao) {
+  const texto = String(descricao || "").trim();
+
+  if (!texto) return;
+
+  const { error } = await supabaseClient
+    .from("biblioteca_descricoes")
+    .upsert(
+      { descricao: texto },
+      {
+        onConflict: "descricao",
+        ignoreDuplicates: true
+      }
+    );
+
+  if (error) {
+    console.warn(
+      "Não foi possível salvar a descrição na biblioteca:",
+      error
+    );
+    return;
+  }
+
+  await carregarDescricoesSalvas();
+}
+
+// Escolher descrição salva e preencher o campo.
+const seletorDescricao = document.getElementById("descricao-salva");
+
+if (seletorDescricao) {
+  seletorDescricao.addEventListener("change", function() {
+    const campo = document.getElementById("descricao-produto");
+
+    if (campo && this.value) {
+      campo.value = this.value;
+    }
+  });
+}
+
 // LOGIN E SEGURANÇA
 
 async function verificarAdministradora() {
@@ -88,6 +249,8 @@ async function verificarAdministradora() {
   painelAdmin.hidden = false;
 
   await carregarModelosKits();
+  await carregarSugestoesCategorias();
+  await carregarDescricoesSalvas();
   await listarProdutosAdmin();
   await carregarPainel();
 
@@ -369,6 +532,9 @@ formularioProduto.addEventListener("submit", async event => {
 
     if (error) throw error;
 
+    // Salva a descrição na biblioteca.
+    await salvarDescricaoBiblioteca(descricao);
+
     mensagemAdmin.textContent =
       "Produto cadastrado com sucesso! 🎀";
 
@@ -382,6 +548,8 @@ formularioProduto.addEventListener("submit", async event => {
     document.getElementById("preco-produto").disabled = false;
 
     await listarProdutosAdmin();
+    await carregarSugestoesCategorias();
+    await carregarDescricoesSalvas();
 
   } catch (erro) {
     console.error(erro);
@@ -481,6 +649,7 @@ async function listarProdutosAdmin() {
         alert("Não foi possível editar.");
         console.error(error);
       } else {
+        await salvarDescricaoBiblioteca(novaDescricao.trim());
         await listarProdutosAdmin();
       }
     });
@@ -522,6 +691,8 @@ async function listarProdutosAdmin() {
         console.error(error);
       } else {
         await listarProdutosAdmin();
+        await carregarSugestoesCategorias();
+        await carregarDescricoesSalvas();
       }
     });
 
