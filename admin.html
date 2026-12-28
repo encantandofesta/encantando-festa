@@ -9,16 +9,17 @@
 </head>
 <body>
 
-<header>
+<header class="topo">
   <h1>🎀 Encantando Festa</h1>
   <p>Painel Administrativo</p>
 </header>
 
 <main class="container">
 
+  <!-- LOGIN -->
   <section class="carrinho" id="area-login">
     <h2>Área da proprietária</h2>
-    <p>Entre com seu e-mail e senha para administrar a loja.</p>
+    <p>Entre com seu e-mail e senha para administrar sua loja.</p>
 
     <form id="form-login">
       <label for="email-login">Seu e-mail</label>
@@ -33,70 +34,147 @@
     <div id="mensagem-login"></div>
   </section>
 
-  <section class="carrinho" id="painel-admin" hidden>
-    <h2>Bem-vinda à administração! 🎀</h2>
-    <button type="button" id="btn-sair">Sair</button>
+  <!-- PAINEL -->
+  <section id="painel-admin" hidden>
 
-    <h3>Cadastrar novo produto</h3>
+    <div class="carrinho">
+      <h2>Bem-vinda à administração! 🎀</h2>
+      <p>Gerencie sua loja em um só lugar.</p>
+      <button type="button" id="btn-sair">Sair do painel</button>
+    </div>
 
-    <form id="form-produto">
+    <!-- MENU -->
+    <nav class="menu">
+      <a href="#inicio-admin">Início</a>
+      <a href="#produtos-admin">Produtos</a>
+      <a href="#pedidos-admin">Pedidos</a>
+      <a href="#clientes-admin">Clientes</a>
+      <a href="#financeiro-admin">Financeiro</a>
+      <a href="#relatorios-admin">Relatórios</a>
+      <a href="#visitas-admin">Visitas</a>
+      <a href="#cupons-admin">Cupons</a>
+    </nav>
 
-      <label for="nome-produto">Nome do produto</label>
-      <input type="text" id="nome-produto" required>
-
-      <label>Tipo de preço</label>
-      <select id="tipo-preco" required>
-        <option value="unidade">Valor por unidade</option>
-        <option value="kit">Valor por kit/quantidade</option>
-      </select>
-
-      <div id="campo-preco-unidade">
-        <label for="preco-produto">Preço por unidade (R$)</label>
-        <input type="number" id="preco-produto" min="0" step="0.01">
+    <!-- INÍCIO -->
+    <section class="carrinho" id="inicio-admin">
+      <h2>Visão geral da loja</h2>
+      <div id="resumo-dashboard">
+        <p>Os indicadores aparecerão aqui.</p>
       </div>
+    </section>
 
-      <div id="campo-kits" hidden>
-        <label for="modelo-kit">Usar modelo de kits salvo</label>
-        <select id="modelo-kit">
-          <option value="">Escolher modelo salvo</option>
+    <!-- PRODUTOS -->
+    <section class="carrinho" id="produtos-admin">
+      <h2>🎁 Produtos</h2>
+      <h3>Cadastrar novo produto</h3>
+
+      <form id="form-produto">
+
+        <label for="nome-produto">Nome do produto</label>
+        <input type="text" id="nome-produto" required>
+
+        <label for="tipo-preco">Tipo de preço</label>
+        <select id="tipo-preco" required>
+          <option value="unidade">Valor por unidade</option>
+          <option value="kit">Valor por kit/quantidade</option>
         </select>
 
-        <div id="lista-kits"></div>
+        <div id="campo-preco-unidade">
+          <label for="preco-produto">Preço por unidade (R$)</label>
+          <input type="number" id="preco-produto" min="0" step="0.01">
+        </div>
 
-        <button type="button" id="btn-adicionar-kit">
-          + Adicionar opção de kit
-        </button>
+        <div id="campo-kits" hidden>
+          <label for="modelo-kit">Usar modelo de kits salvo</label>
+          <select id="modelo-kit">
+            <option value="">Escolher modelo salvo</option>
+          </select>
 
-        <label for="nome-modelo-kit">Nome para salvar este modelo</label>
-        <input type="text" id="nome-modelo-kit"
-               placeholder="Ex.: Kits festa">
+          <div id="lista-kits"></div>
 
-        <button type="button" id="btn-salvar-modelo-kit">
-          Salvar modelo de kits
-        </button>
+          <button type="button" id="btn-adicionar-kit">
+            + Adicionar opção de kit
+          </button>
+
+          <label for="nome-modelo-kit">Nome para salvar este modelo</label>
+          <input type="text" id="nome-modelo-kit"
+                 placeholder="Ex.: Kits festa">
+
+          <button type="button" id="btn-salvar-modelo-kit">
+            Salvar modelo de kits
+          </button>
+        </div>
+
+        <label for="categoria-produto">Categoria</label>
+        <input type="text" id="categoria-produto"
+               list="categorias-salvas" required
+               placeholder="Digite ou escolha uma categoria">
+
+        <datalist id="categorias-salvas"></datalist>
+
+        <label for="descricao-produto">Descrição</label>
+        <textarea id="descricao-produto"></textarea>
+
+        <label for="foto-produto">Foto do produto</label>
+        <input type="file" id="foto-produto"
+               accept="image/*" required>
+
+        <button type="submit">Cadastrar produto</button>
+      </form>
+
+      <div id="mensagem-admin"></div>
+
+      <h3>Produtos cadastrados</h3>
+      <div id="lista-admin"></div>
+    </section>
+
+    <!-- PEDIDOS -->
+    <section class="carrinho" id="pedidos-admin">
+      <h2>📦 Pedidos e orçamentos</h2>
+      <div id="lista-pedidos">
+        Os pedidos aparecerão aqui.
       </div>
+    </section>
 
-      <label for="categoria-produto">Categoria</label>
-      <input type="text" id="categoria-produto"
-             list="categorias-salvas" required
-             placeholder="Digite ou escolha uma categoria">
+    <!-- CLIENTES -->
+    <section class="carrinho" id="clientes-admin">
+      <h2>👩 Clientes</h2>
+      <div id="lista-clientes">
+        Os clientes cadastrados aparecerão aqui.
+      </div>
+    </section>
 
-      <datalist id="categorias-salvas"></datalist>
+    <!-- FINANCEIRO -->
+    <section class="carrinho" id="financeiro-admin">
+      <h2>💰 Financeiro</h2>
+      <div id="resumo-financeiro">
+        O resumo financeiro aparecerá aqui.
+      </div>
+    </section>
 
-      <label for="descricao-produto">Descrição</label>
-      <textarea id="descricao-produto"></textarea>
+    <!-- RELATÓRIOS -->
+    <section class="carrinho" id="relatorios-admin">
+      <h2>📊 Relatórios de vendas</h2>
+      <div id="relatorio-vendas">
+        Os relatórios aparecerão aqui.
+      </div>
+    </section>
 
-      <label for="foto-produto">Foto do produto</label>
-      <input type="file" id="foto-produto"
-             accept="image/*" required>
+    <!-- VISITAS -->
+    <section class="carrinho" id="visitas-admin">
+      <h2>👀 Visitas à loja</h2>
+      <div id="resumo-visitas">
+        Os dados de visitas aparecerão aqui.
+      </div>
+    </section>
 
-      <button type="submit">Cadastrar produto</button>
-    </form>
-
-    <div id="mensagem-admin"></div>
-
-    <h3>Produtos cadastrados</h3>
-    <div id="lista-admin"></div>
+    <!-- CUPONS -->
+    <section class="carrinho" id="cupons-admin">
+      <h2>🏷️ Cupons de desconto</h2>
+      <div id="lista-cupons">
+        Seus cupons aparecerão aqui.
+      </div>
+    </section>
 
   </section>
 </main>
