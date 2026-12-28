@@ -1,13 +1,11 @@
 
 // ENCANTANDO FESTA
-// Vitrine, detalhes dos produtos e escolha de quantidade
+// Vitrine com escolha de kits, quantidades e preços
 
 let produtos = [];
 let categoriaSelecionada = "Todos";
 
-document.addEventListener("DOMContentLoaded", () => {
-  carregarProdutos();
-});
+document.addEventListener("DOMContentLoaded", carregarProdutos);
 
 function escaparTexto(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -29,9 +27,7 @@ function dinheiroProduto(valor) {
 async function carregarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
 
-  if (vitrine) {
-    vitrine.innerHTML = "<p>Carregando produtos...</p>";
-  }
+  if (vitrine) vitrine.innerHTML = "<p>Carregando produtos...</p>";
 
   const { data, error } = await supabaseClient
     .from("produtos")
@@ -41,15 +37,11 @@ async function carregarProdutos() {
 
   if (error) {
     console.error("Erro ao carregar produtos:", error);
-
-    if (vitrine) {
-      vitrine.innerHTML = "<p>Não foi possível carregar os produtos.</p>";
-    }
+    if (vitrine) vitrine.innerHTML = "<p>Não foi possível carregar os produtos.</p>";
     return;
   }
 
   produtos = data || [];
-
   carregarFiltros();
   mostrarProdutos();
 }
@@ -81,6 +73,32 @@ function carregarFiltros() {
   });
 }
 
+function opcoesDoKit(produto) {
+  if (!Array.isArray(produto.opcoes_kit)) return [];
+
+  return produto.opcoes_kit
+    .map(opcao => ({
+      quantidade: Number(opcao.quantidade),
+      preco: Number(opcao.preco)
+    }))
+    .filter(opcao =>
+      Number.isFinite(opcao.quantidade) &&
+      opcao.quantidade > 0 &&
+      Number.isFinite(opcao.preco) &&
+      opcao.preco >= 0
+    )
+    .sort((a, b) => a.quantidade - b.quantidade);
+}
+
+function precoInicial(produto) {
+  if (produto.tipo_preco === "kit") {
+    const opcoes = opcoesDoKit(produto);
+    return opcoes.length ? opcoes[0].preco : Number(produto.preco || 0);
+  }
+
+  return Number(produto.preco || 0);
+}
+
 function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
   if (!vitrine) return;
@@ -94,36 +112,40 @@ function mostrarProdutos() {
     return;
   }
 
-  vitrine.innerHTML = lista.map(produto => `
-    <article class="produto">
-      <button
-        type="button"
-        class="produto-foto-btn"
-        data-detalhe="${produto.id}"
-        aria-label="Ver detalhes de ${escaparTexto(produto.nome)}"
-        style="border:0;background:none;padding:0;width:100%;cursor:pointer">
+  vitrine.innerHTML = lista.map(produto => {
+    const preco = precoInicial(produto);
+    const textoPreco = produto.tipo_preco === "kit"
+      ? `A partir de ${dinheiroProduto(preco)}`
+      : dinheiroProduto(preco);
 
-        <img
-          class="produto-imagem"
-          src="${escaparTexto(produto.imagem || "")}"
-          alt="${escaparTexto(produto.nome)}"
-          style="cursor:pointer">
-      </button>
+    return `
+      <article class="produto">
+        <button
+          type="button"
+          data-detalhe="${escaparTexto(produto.id)}"
+          aria-label="Ver ${escaparTexto(produto.nome)}"
+          style="border:0;background:none;padding:0;width:100%;cursor:pointer">
 
-      <h3>${escaparTexto(produto.nome)}</h3>
+          <img
+            class="produto-imagem"
+            src="${escaparTexto(produto.imagem || "")}"
+            alt="${escaparTexto(produto.nome)}"
+            style="cursor:pointer">
+        </button>
 
-      <p>${escaparTexto(produto.descricao || "")}</p>
+        <h3>${escaparTexto(produto.nome)}</h3>
+        <p>${escaparTexto(produto.descricao || "")}</p>
+        <strong>${textoPreco}</strong>
 
-      <strong>${dinheiroProduto(produto.preco)}</strong>
-
-      <button
-        type="button"
-        class="botao"
-        data-detalhe="${produto.id}">
-        Ver detalhes e escolher quantidade
-      </button>
-    </article>
-  `).join("");
+        <button
+          type="button"
+          class="botao"
+          data-detalhe="${escaparTexto(produto.id)}">
+          Ver detalhes e escolher
+        </button>
+      </article>
+    `;
+  }).join("");
 
   vitrine.querySelectorAll("[data-detalhe]").forEach(botao => {
     botao.addEventListener("click", () => {
@@ -137,6 +159,14 @@ function abrirDetalhesProduto(id) {
   if (!produto) return;
 
   fecharDetalhesProduto();
+
+  const ehKit = produto.tipo_preco === "kit";
+  const opcoes = opcoesDoKit(produto);
+
+  if (ehKit && !opcoes.length) {
+    alert("Este kit ainda não possui opções de quantidade e preço cadastradas.");
+    return;
+  }
 
   const modal = document.createElement("div");
   modal.id = "modal-detalhes-produto";
@@ -152,6 +182,42 @@ function abrirDetalhesProduto(id) {
     padding:15px;
     overflow-y:auto;
   `;
+
+  const opcoesHTML = ehKit
+    ? `
+      <div style="margin:20px 0;text-align:left">
+        <strong>Escolha seu kit:</strong>
+
+        ${opcoes.map((opcao, indice) => `
+          <label style="
+            display:flex;
+            align-items:center;
+            gap:10px;
+            padding:12px;
+            margin-top:8px;
+            border:1px solid #e9b9d8;
+            border-radius:10px;
+            cursor:pointer;
+          ">
+            <input
+              type="radio"
+              name="opcao-kit"
+              value="${indice}"
+              ${indice === 0 ? "checked" : ""}>
+
+            <span>
+              ${opcao.quantidade} peças —
+              <strong>${dinheiroProduto(opcao.preco)}</strong>
+            </span>
+          </label>
+        `).join("")}
+      </div>
+    `
+    : `
+      <div style="margin:20px 0">
+        <strong>Escolha a quantidade:</strong>
+      </div>
+    `;
 
   modal.innerHTML = `
     <div style="
@@ -191,17 +257,12 @@ function abrirDetalhesProduto(id) {
         ">
 
       <h2>${escaparTexto(produto.nome)}</h2>
-
       <p>${escaparTexto(produto.descricao || "")}</p>
 
-      <strong style="font-size:22px;color:#c76ba8">
-        ${dinheiroProduto(produto.preco)}
-      </strong>
+      ${opcoesHTML}
 
       <div style="margin:20px 0">
-        <label for="quantidade-produto">
-          **Escolha a quantidade:**
-        </label>
+        <strong>Quantidade de ${ehKit ? "kits" : "unidades"}:</strong>
 
         <div style="
           display:flex;
@@ -210,8 +271,7 @@ function abrirDetalhesProduto(id) {
           gap:15px;
           margin-top:12px;
         ">
-          <button type="button" id="diminuir-quantidade"
-            class="botao">−</button>
+          <button type="button" id="diminuir-quantidade" class="botao">−</button>
 
           <input
             id="quantidade-produto"
@@ -219,22 +279,16 @@ function abrirDetalhesProduto(id) {
             min="1"
             step="1"
             value="1"
-            style="
-              width:75px;
-              padding:10px;
-              text-align:center;
-              font-size:18px;
-            ">
+            style="width:75px;padding:10px;text-align:center;font-size:18px">
 
-          <button type="button" id="aumentar-quantidade"
-            class="botao">+</button>
+          <button type="button" id="aumentar-quantidade" class="botao">+</button>
         </div>
       </div>
 
       <p>
         Subtotal:
-        <strong id="subtotal-produto">
-          ${dinheiroProduto(produto.preco)}
+        <strong id="subtotal-produto" style="color:#c76ba8;font-size:20px">
+          ${dinheiroProduto(ehKit ? opcoes[0].preco : produto.preco)}
         </strong>
       </p>
 
@@ -252,6 +306,14 @@ function abrirDetalhesProduto(id) {
 
   const campoQuantidade = modal.querySelector("#quantidade-produto");
   const subtotal = modal.querySelector("#subtotal-produto");
+  const radios = modal.querySelectorAll('input[name="opcao-kit"]');
+
+  function opcaoSelecionada() {
+    if (!ehKit) return null;
+
+    const selecionado = modal.querySelector('input[name="opcao-kit"]:checked');
+    return selecionado ? opcoes[Number(selecionado.value)] : null;
+  }
 
   function atualizarSubtotal() {
     let quantidade = parseInt(campoQuantidade.value, 10);
@@ -261,10 +323,15 @@ function abrirDetalhesProduto(id) {
       campoQuantidade.value = 1;
     }
 
-    subtotal.textContent = dinheiroProduto(
-      Number(produto.preco || 0) * quantidade
-    );
+    const opcao = opcaoSelecionada();
+    const preco = ehKit ? opcao?.preco : Number(produto.preco || 0);
+
+    subtotal.textContent = dinheiroProduto(preco * quantidade);
   }
+
+  radios.forEach(radio => {
+    radio.addEventListener("change", atualizarSubtotal);
+  });
 
   modal.querySelector("#diminuir-quantidade").addEventListener("click", () => {
     campoQuantidade.value = Math.max(
@@ -284,9 +351,7 @@ function abrirDetalhesProduto(id) {
   modal.querySelector("#fechar-modal-produto").addEventListener("click", fecharDetalhesProduto);
 
   modal.addEventListener("click", evento => {
-    if (evento.target === modal) {
-      fecharDetalhesProduto();
-    }
+    if (evento.target === modal) fecharDetalhesProduto();
   });
 
   modal.querySelector("#adicionar-produto-modal").addEventListener("click", () => {
@@ -300,16 +365,20 @@ function abrirDetalhesProduto(id) {
       return;
     }
 
-    for (let i = 0; i < quantidade; i++) {
-      adicionarCarrinho(produto.id);
+    if (ehKit) {
+      const opcao = opcaoSelecionada();
+
+      if (!opcao) {
+        alert("Escolha uma opção de kit.");
+        return;
+      }
+
+      adicionarCarrinho(produto.id, quantidade, opcao);
+    } else {
+      adicionarCarrinho(produto.id, quantidade);
     }
 
     fecharDetalhesProduto();
-
-    const carrinho = document.getElementById("carrinho");
-    if (carrinho) {
-      carrinho.scrollIntoView({ behavior: "smooth" });
-    }
   });
 }
 
