@@ -113,7 +113,6 @@ let pedidosCarregados = [];
     .addEventListener("click", salvarVinculosProdutos);
 }
 
-async function carregarProdutosParaVincular() {
   const temaId = document.getElementById("tema-vincular").value;
   const area = document.getElementById("produtos-para-vincular");
 
