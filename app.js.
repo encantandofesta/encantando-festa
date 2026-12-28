@@ -1,25 +1,62 @@
 
 // ENCANTANDO FESTA
-// Vitrine de produtos
+// Vitrine e filtros de produtos
+
+let categoriaSelecionada = "Todos";
 
 document.addEventListener("DOMContentLoaded", function () {
-  const vitrine = document.querySelector("#lista-produtos");
-
-  if (!vitrine) return;
-
+  mostrarCategorias();
   mostrarProdutos(produtos);
 });
 
+function mostrarCategorias() {
+  const filtros = document.getElementById("filtros-categorias");
+
+  if (!filtros) return;
+
+  filtros.innerHTML = categorias.map(categoria => `
+    <button
+      class="filtro-btn ${categoria === categoriaSelecionada ? "ativo" : ""}"
+      onclick="filtrarCategoria('${categoria}')">
+      ${categoria}
+    </button>
+  `).join("");
+}
+
+function filtrarCategoria(categoria) {
+  categoriaSelecionada = categoria;
+
+  const lista = categoria === "Todos"
+    ? produtos
+    : produtos.filter(produto => produto.categoria === categoria);
+
+  mostrarCategorias();
+  mostrarProdutos(lista);
+}
+
 function mostrarProdutos(lista) {
-  const vitrine = document.querySelector("#lista-produtos");
+  const vitrine = document.getElementById("lista-produtos");
 
   if (!vitrine) return;
 
+  if (lista.length === 0) {
+    vitrine.innerHTML = "<p>Nenhum produto encontrado nesta categoria.</p>";
+    return;
+  }
+
   vitrine.innerHTML = lista.map(produto => `
     <article class="produto">
-      <div class="produto-imagem">🎀</div>
+      <div class="produto-imagem">
+        <span>🎀</span>
+        <img
+          src="${produto.imagem}"
+          alt="${produto.nome}"
+          onerror="this.style.display='none'">
+      </div>
+
       <h3>${produto.nome}</h3>
       <p>${produto.descricao}</p>
+
       <strong>
         ${produto.preco > 0
           ? produto.preco.toLocaleString("pt-BR", {
@@ -28,7 +65,7 @@ function mostrarProdutos(lista) {
             })
           : "Consulte o preço"}
       </strong>
-      <br><br>
+
       <button onclick="adicionarCarrinho(${produto.id})">
         Adicionar ao carrinho
       </button>
