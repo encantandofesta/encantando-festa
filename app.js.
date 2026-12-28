@@ -1,13 +1,52 @@
-
 // ENCANTANDO FESTA
-// Vitrine e filtros de produtos
+// Vitrine e filtros de produtos conectados ao Supabase
 
 let categoriaSelecionada = "Todos";
 
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", carregarProdutos);
+
+async function carregarProdutos() {
+  const vitrine = document.getElementById("lista-produtos");
+
+  if (vitrine) {
+    vitrine.innerHTML = "<p>Carregando produtos...</p>";
+  }
+
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("*")
+    .eq("ativo", true)
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    console.error("Erro ao carregar produtos:", error);
+
+    if (vitrine) {
+      vitrine.innerHTML = "<p>Não foi possível carregar os produtos.</p>";
+    }
+
+    return;
+  }
+
+  produtos = data.map(item => ({
+    id: item.id,
+    nome: item.nome,
+    categoria: item.categoria,
+    preco: Number(item.preco),
+    descricao: item.descricao || "",
+    imagem: item.imagem || ""
+  }));
+
+  const categoriasDoBanco = [
+    ...new Set(produtos.map(p => p.categoria).filter(Boolean))
+  ];
+
+  categorias.length = 0;
+  categorias.push("Todos", ...categoriasDoBanco);
+
   mostrarCategorias();
-  mostrarProdutos(produtos);
-});
+  filtrarCategoria("Todos");
+}
 
 function mostrarCategorias() {
   const filtros = document.getElementById("filtros-categorias");
@@ -17,7 +56,7 @@ function mostrarCategorias() {
   filtros.innerHTML = categorias.map(categoria => `
     <button
       class="filtro-btn ${categoria === categoriaSelecionada ? "ativo" : ""}"
-      onclick="filtrarCategoria('${categoria}')">
+      onclick="filtrarCategoria('${categoria.replace(/'/g, "\\'")}')">
       ${categoria}
     </button>
   `).join("");
@@ -48,10 +87,12 @@ function mostrarProdutos(lista) {
     <article class="produto">
       <div class="produto-imagem">
         <span>🎀</span>
-        <img
-          src="${produto.imagem}"
-          alt="${produto.nome}"
-          onerror="this.style.display='none'">
+        ${produto.imagem ? `
+          <img
+            src="${produto.imagem}"
+            alt="${produto.nome}"
+            onerror="this.style.display='none'">
+        ` : ""}
       </div>
 
       <h3>${produto.nome}</h3>
