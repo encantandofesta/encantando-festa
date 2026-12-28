@@ -1,5 +1,5 @@
 
-// ENCANTANDO FESTA
+ // ENCANTANDO FESTA
 // Carrinho, kits, pedidos e confirmação com WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
@@ -377,16 +377,16 @@ async function finalizarPedido() {
     return;
   }
 
-  const nome = document.getElementById("nome-cliente").value.trim();
-  const whatsapp = document.getElementById("whatsapp-cliente").value.trim();
-  const nomeCrianca = document.getElementById("nome-crianca").value.trim();
-  const idade = document.getElementById("idade-crianca").value;
-  const tema = document.getElementById("tema-festa").value.trim();
-  const pagamento = document.getElementById("forma-pagamento").value;
-  const observacoes = document.getElementById("observacoes").value.trim();
+  const nome = document.getElementById("nome-cliente")?.value.trim() || "";
+  const whatsapp = document.getElementById("whatsapp-cliente")?.value.trim() || "";
+  const nomeCrianca = document.getElementById("nome-crianca")?.value.trim() || "";
+  const idade = document.getElementById("idade-crianca")?.value || "";
+  const tema = document.getElementById("tema-festa")?.value.trim() || "";
+  const pagamento = document.getElementById("forma-pagamento")?.value || "";
+  const observacoes = document.getElementById("observacoes")?.value.trim() || "";
 
-  if (!nome || !whatsapp || !nomeCrianca || !idade || !tema || !pagamento) {
-    alert("Preencha todos os campos obrigatórios.");
+  if (!nome || !whatsapp) {
+    alert("Informe seu nome e WhatsApp para finalizar o pedido.");
     return;
   }
 
@@ -394,7 +394,7 @@ async function finalizarPedido() {
 
   if (whatsappLimpo.length < 10 || whatsappLimpo.length > 13) {
     alert("Informe um WhatsApp válido com DDD.");
-    document.getElementById("whatsapp-cliente").focus();
+    document.getElementById("whatsapp-cliente")?.focus();
     return;
   }
 
@@ -421,7 +421,7 @@ async function finalizarPedido() {
   }));
 
   const detalhes = [
-    `Forma de pagamento: ${pagamento}`,
+    pagamento ? `Forma de pagamento: ${pagamento}` : "",
     observacoes ? `Observações: ${observacoes}` : ""
   ].filter(Boolean).join("\n");
 
@@ -431,7 +431,7 @@ async function finalizarPedido() {
     produtos: produtosPedido,
     tema_festa: tema,
     nome_crianca: nomeCrianca,
-    idade_crianca: Number(idade),
+    idade_crianca: idade ? Number(idade) : null,
     valor_total: total,
     observacoes: detalhes,
     status: "pedido_feito",
@@ -463,39 +463,33 @@ async function finalizarPedido() {
     });
 
     mensagem += `\n*Total:* ${formatarDinheiro(total)}`;
+    mensagem += `\n*Nome:* ${nome}`;
     mensagem += `\n*WhatsApp:* ${whatsapp}`;
-    mensagem += `\n*Aniversariante:* ${nomeCrianca}`;
-    mensagem += `\n*Idade:* ${idade} anos`;
-    mensagem += `\n*Tema:* ${tema}`;
-    mensagem += `\n*Pagamento:* ${pagamento}`;
 
-    if (observacoes) {
-      mensagem += `\n*Observações:* ${observacoes}`;
-    }
+    if (nomeCrianca) mensagem += `\n*Aniversariante:* ${nomeCrianca}`;
+    if (idade) mensagem += `\n*Idade:* ${idade} anos`;
+    if (tema) mensagem += `\n*Tema:* ${tema}`;
+    if (pagamento) mensagem += `\n*Pagamento:* ${pagamento}`;
+    if (observacoes) mensagem += `\n*Observações:* ${observacoes}`;
 
     mensagem += "\n\nAguardo o retorno. Obrigada! 🎀";
 
     linkWhatsAppPedido =
       `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
 
-    // Limpa o carrinho somente depois de salvar o pedido.
     carrinho = [];
     atualizarCarrinho();
-
     fecharCarrinho();
-
-    // Mostra a confirmação e deixa a cliente escolher enviar.
     mostrarPedidoFinalizado();
 
   } catch (erro) {
     console.error("Erro ao registrar pedido:", erro);
-
     alert("Não foi possível registrar o pedido. Tente novamente.");
 
   } finally {
     if (botao) {
       botao.disabled = false;
-      botao.textContent = "Finalizar pedido";
+      botao.textContent = "💖 Finalizar pedido";
     }
   }
 }
