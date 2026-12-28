@@ -138,7 +138,16 @@ tipoPreco.addEventListener("change", () => {
 
   document.getElementById("campo-preco-unidade").hidden = !unidade;
   document.getElementById("campo-kits").hidden = unidade;
-  document.getElementById("preco-produto").required = unidade;
+
+  const campoPreco = document.getElementById("preco-produto");
+  campoPreco.required = unidade;
+  campoPreco.disabled = !unidade;
+
+  document.querySelectorAll(".quantidade-kit, .preco-kit")
+    .forEach(campo => {
+      campo.required = !unidade;
+      campo.disabled = unidade;
+    });
 });
 
 function adicionarCampoKit(quantidade = "", preco = "") {
