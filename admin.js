@@ -12,6 +12,77 @@ const WHATSAPP_LOJA = "5579996260201";
 let modelosKits = [];
 let pedidosCarregados = [];
 
+// TEMAS QUE PODEM SER ASSOCIADOS AOS PRODUTOS
+
+let temasDisponiveis = [];
+
+function criarSeletorTemasProduto() {
+  if (document.getElementById("seletor-temas-produto")) return;
+
+  const campo = document.createElement("div");
+  campo.id = "seletor-temas-produto";
+  campo.style.margin = "15px 0";
+
+  campo.innerHTML = `
+    <h3>🎈 Escolha os temas deste produto</h3>
+    <p>Marque todos os temas aos quais este produto pertence.</p>
+    <div id="opcoes-temas-produto">
+      Carregando temas...
+    </div>
+  `;
+
+  const descricao = document.getElementById("descricao-produto");
+
+  if (descricao && descricao.parentElement) {
+    descricao.parentElement.insertBefore(campo, descricao);
+  }
+}
+
+async function carregarTemasNoFormulario() {
+  criarSeletorTemasProduto();
+
+  const area = document.getElementById("opcoes-temas-produto");
+
+  const { data, error } = await supabaseClient
+    .from("temas")
+    .select("id,nome")
+    .eq("ativo", true)
+    .order("nome");
+
+  if (error) {
+    area.textContent = "Não foi possível carregar os temas.";
+    console.error(error);
+    return;
+  }
+
+  temasDisponiveis = data || [];
+  area.replaceChildren();
+
+  if (!temasDisponiveis.length) {
+    area.textContent = "Cadastre primeiro um tema na seção Temas da Festa.";
+    return;
+  }
+
+  temasDisponiveis.forEach(tema => {
+    const linha = document.createElement("label");
+    linha.style.display = "block";
+    linha.style.margin = "8px 0";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = tema.id;
+    checkbox.className = "tema-produto-checkbox";
+
+    linha.append(checkbox, document.createTextNode(" 🎀 " + tema.nome));
+    area.appendChild(linha);
+  });
+}
+
+function obterTemasSelecionados() {
+  return Array.from(
+    document.querySelectorAll(".tema-produto-checkbox:checked")
+  ).map(campo => Number(campo.value));
+}
 // FUNÇÕES AUXILIARES
 
 function dinheiro(valor) {
