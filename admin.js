@@ -71,14 +71,6 @@ let pedidosCarregados = [];
   });
 }
 
-function obterTemasSelecionados() {
-  return Array.from(
-    document.querySelectorAll(".tema-produto-checkbox:checked")
-  ).map(campo => Number(campo.value));
-}
-
-// ADICIONAR PRODUTOS JÁ CADASTRADOS AOS TEMAS
-
 async function criarAreaVincularProdutos() {
   if (document.getElementById("area-vincular-produtos")) return;
 
