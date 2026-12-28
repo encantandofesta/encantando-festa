@@ -472,12 +472,13 @@ async function verificarAdministradora() {
   areaLogin.hidden = true;
   painelAdmin.hidden = false;
 
-  await carregarCategorias();
-  await carregarModelosKits();
-  await listarProdutosAdmin();
-  await carregarTemasAdmin();
-  await carregarTemasNoFormulario();
-  await carregarPainel();
+ await carregarCategorias();
+await carregarModelosKits();
+await listarProdutosAdmin();
+await carregarTemasAdmin();
+await carregarTemasNoFormulario();
+await criarAreaVincularProdutos();
+await carregarPainel();
 
   return true;
 }
@@ -1450,5 +1451,3 @@ function gerarPDF(pedido) {
 
 adicionarCampoKit();
 verificarAdministradora();
-```
-await criarAreaVincularProdutos();
