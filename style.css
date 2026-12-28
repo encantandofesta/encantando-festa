@@ -4,14 +4,20 @@
 :root {
   --rosa: #e9b9d8;
   --rosa-escuro: #c76ba8;
+  --rosa-claro: #fff0f8;
   --lilas: #d9c5f0;
   --branco: #ffffff;
   --texto: #633d59;
   --fundo: #fff8fc;
+  --sombra: 0 5px 18px rgba(99, 61, 89, 0.10);
 }
 
 * {
   box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -21,77 +27,363 @@ body {
   color: var(--texto);
 }
 
-header {
-  background: var(--rosa);
+.topo {
+  background: linear-gradient(135deg, var(--rosa), var(--lilas));
   padding: 30px 15px;
   text-align: center;
 }
 
-header h1 {
-  font-size: 34px;
+.marca-icone {
+  font-size: 35px;
+}
+
+.marca h1 {
+  font-size: 36px;
+  margin: 8px 0;
+}
+
+.marca p {
   margin: 0;
 }
 
-nav {
+.menu {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 22px;
   padding: 18px;
   background: var(--branco);
+  box-shadow: var(--sombra);
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
-nav a {
+.menu a {
   color: var(--texto);
   text-decoration: none;
   font-weight: bold;
 }
 
-nav a:hover {
+.menu a:hover {
   color: var(--rosa-escuro);
 }
 
-.banner {
-  text-align: center;
-  padding: 65px 20px;
+.inicio {
+  min-height: 380px;
+  padding: 75px 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  background: linear-gradient(135deg, #fff0f8, #f5edff);
 }
 
-.banner h2 {
-  font-size: 30px;
+.inicio-conteudo {
+  max-width: 650px;
+}
+
+.destaque,
+.titulo-secao span {
   color: var(--rosa-escuro);
+  font-weight: bold;
+}
+
+.inicio h2 {
+  font-size: 42px;
+  margin: 15px 0;
+}
+
+.inicio p {
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.inicio-decoracao {
+  font-size: 65px;
+  white-space: nowrap;
 }
 
 .botao {
   display: inline-block;
+  border: none;
   background: var(--rosa-escuro);
   color: white;
-  padding: 14px 28px;
+  padding: 14px 25px;
   border-radius: 30px;
   text-decoration: none;
   font-weight: bold;
+  cursor: pointer;
   transition: 0.3s;
+  font-size: 15px;
 }
 
 .botao:hover {
   background: var(--texto);
+  transform: translateY(-2px);
+}
+
+.secao {
+  padding: 65px 7%;
+}
+
+.titulo-secao {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.titulo-secao h2 {
+  color: var(--rosa-escuro);
+  font-size: 30px;
+  margin: 10px 0;
+}
+
+.titulo-secao p {
+  line-height: 1.5;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+
+.filtro-btn {
+  border: 1px solid var(--rosa);
+  background: white;
+  color: var(--texto);
+  padding: 10px 18px;
+  border-radius: 25px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.filtro-btn.ativo,
+.filtro-btn:hover {
+  background: var(--rosa-escuro);
+  color: white;
+  border-color: var(--rosa-escuro);
+}
+
+.grade-produtos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 25px;
+}
+
+.produto {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  text-align: center;
+  box-shadow: var(--sombra);
+  transition: 0.3s;
+}
+
+.produto:hover {
+  transform: translateY(-5px);
+}
+
+.produto-imagem {
+  height: 180px;
+  border-radius: 12px;
+  background: var(--rosa-claro);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 15px;
+  font-size: 55px;
+}
+
+.produto-imagem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.produto h3 {
+  color: var(--rosa-escuro);
+}
+
+.produto p {
+  min-height: 45px;
+  line-height: 1.4;
+}
+
+.produto strong {
+  display: block;
+  margin: 12px 0;
+}
+
+.produto button,
+.item-carrinho button {
+  border: none;
+  border-radius: 20px;
+  padding: 10px 16px;
+  background: var(--rosa-escuro);
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.produto button:hover,
+.item-carrinho button:hover {
+  background: var(--texto);
+}
+
+.grade-temas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 20px;
+}
+
+.tema-card {
+  text-align: center;
+  background: white;
+  padding: 25px 15px;
+  border-radius: 16px;
+  box-shadow: var(--sombra);
+}
+
+.tema-card span {
+  font-size: 48px;
+}
+
+.tema-card h3 {
+  color: var(--rosa-escuro);
+}
+
+.temas {
+  background: #fff0f8;
+}
+
+.carrinho-secao {
+  background: #fffafd;
+}
+
+.carrinho-caixa {
+  max-width: 750px;
+  margin: auto;
+  padding: 25px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: var(--sombra);
+}
+
+.carrinho-vazio {
+  text-align: center;
+  padding: 20px;
+}
+
+.item-carrinho {
+  border-bottom: 1px solid #f0dce9;
+  padding: 15px 0;
+}
+
+.item-carrinho p {
+  margin: 8px 0;
+}
+
+.item-carrinho button {
+  margin: 3px;
+}
+
+.carrinho-resumo {
+  text-align: right;
+  font-size: 20px;
+  padding: 20px 0;
+}
+
+.dados-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.dados-pedido h3 {
+  color: var(--rosa-escuro);
+}
+
+.dados-pedido input,
+.dados-pedido textarea {
+  width: 100%;
+  border: 1px solid var(--rosa);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+}
+
+.dados-pedido input:focus,
+.dados-pedido textarea:focus {
+  outline: 2px solid var(--lilas);
+}
+
+.botao-whatsapp {
+  margin-top: 12px;
+  background: #278b50;
+}
+
+.botao-whatsapp:hover {
+  background: #176b3a;
+}
+
+.contato {
+  text-align: center;
 }
 
 footer {
   background: var(--rosa);
-  padding: 25px;
+  padding: 30px 15px;
   text-align: center;
 }
 
-@media (max-width: 600px) {
-  header h1 {
-    font-size: 27px;
+footer p {
+  margin: 7px;
+  font-weight: bold;
+}
+
+@media (max-width: 650px) {
+  .marca h1 {
+    font-size: 28px;
   }
 
-  .banner {
-    padding: 40px 15px;
+  .menu {
+    gap: 14px;
+    padding: 14px 8px;
   }
 
-  .banner h2 {
-    font-size: 24px;
+  .menu a {
+    font-size: 14px;
+  }
+
+  .inicio {
+    padding: 50px 20px;
+    text-align: center;
+    flex-direction: column;
+  }
+
+  .inicio h2 {
+    font-size: 30px;
+  }
+
+  .inicio-decoracao {
+    font-size: 45px;
+  }
+
+  .secao {
+    padding: 45px 18px;
+  }
+
+  .titulo-secao h2 {
+    font-size: 25px;
+  }
+
+  .carrinho-caixa {
+    padding: 18px;
   }
 }
