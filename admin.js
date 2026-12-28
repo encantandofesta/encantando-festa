@@ -1,3 +1,4 @@
+```javascript
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -11,10 +12,9 @@ const WHATSAPP_LOJA = "5579996260201";
 
 let modelosKits = [];
 let pedidosCarregados = [];
+let temasDisponiveis = [];
 
 // TEMAS QUE PODEM SER ASSOCIADOS AOS PRODUTOS
-
-let temasDisponiveis = [];
 
 function criarSeletorTemasProduto() {
   if (document.getElementById("seletor-temas-produto")) return;
@@ -83,6 +83,7 @@ function obterTemasSelecionados() {
     document.querySelectorAll(".tema-produto-checkbox:checked")
   ).map(campo => Number(campo.value));
 }
+
 // FUNÇÕES AUXILIARES
 
 function dinheiro(valor) {
@@ -194,6 +195,7 @@ async function carregarTemasAdmin() {
       }
 
       await carregarTemasAdmin();
+      await carregarTemasNoFormulario();
     });
 
     const excluir = elemento("button", "Excluir tema");
@@ -214,6 +216,7 @@ async function carregarTemasAdmin() {
       }
 
       await carregarTemasAdmin();
+      await carregarTemasNoFormulario();
     });
 
     caixa.append(ativar, excluir);
@@ -271,6 +274,7 @@ if (formularioTema) {
       formularioTema.reset();
 
       await carregarTemasAdmin();
+      await carregarTemasNoFormulario();
 
     } catch (erro) {
       console.error("Erro ao cadastrar tema:", erro);
@@ -314,12 +318,12 @@ async function verificarAdministradora() {
   areaLogin.hidden = true;
   painelAdmin.hidden = false;
 
- await carregarCategorias();
-await carregarModelosKits();
-await listarProdutosAdmin();
-await carregarTemasAdmin();
-await carregarTemasNoFormulario();
-await carregarPainel();
+  await carregarCategorias();
+  await carregarModelosKits();
+  await listarProdutosAdmin();
+  await carregarTemasAdmin();
+  await carregarTemasNoFormulario();
+  await carregarPainel();
 
   return true;
 }
@@ -545,6 +549,7 @@ formularioProduto.addEventListener("submit", async event => {
   const descricao = document.getElementById("descricao-produto").value.trim();
   const arquivo = document.getElementById("foto-produto").files[0];
   const tipo = tipoPreco.value;
+  const temasSelecionados = obterTemasSelecionados();
 
   let preco = 0;
   let opcoesKit = [];
@@ -601,7 +606,9 @@ formularioProduto.addEventListener("submit", async event => {
       .from("fotos-produtos")
       .getPublicUrl(nomeArquivo);
 
-    const { error } = await supabaseClient
+    // CADASTRAR PRODUTO E RECEBER O ID
+
+    const { data: produtoCriado, error } = await supabaseClient
       .from("produtos")
       .insert({
         nome,
@@ -612,9 +619,37 @@ formularioProduto.addEventListener("submit", async event => {
         ativo: true,
         tipo_preco: tipo,
         opcoes_kit: opcoesKit
-      });
+      })
+      .select("id")
+      .single();
 
     if (error) throw error;
+
+    // ASSOCIAR O PRODUTO AOS TEMAS ESCOLHIDOS
+
+    if (temasSelecionados.length > 0) {
+      const ligacoes = temasSelecionados.map(temaId => ({
+        tema_id: temaId,
+        produto_id: produtoCriado.id
+      }));
+
+      const { error: erroTemas } = await supabaseClient
+        .from("tema_produtos")
+        .insert(ligacoes);
+
+      if (erroTemas) {
+        console.error(
+          "Produto criado, mas os temas não foram associados:",
+          erroTemas
+        );
+
+        mensagemAdmin.textContent =
+          "Produto cadastrado, mas não foi possível associar os temas. Não cadastre novamente. Confira as permissões.";
+
+        await listarProdutosAdmin();
+        return;
+      }
+    }
 
     await salvarCategoria(categoria);
 
@@ -1261,3 +1296,4 @@ function gerarPDF(pedido) {
 
 adicionarCampoKit();
 verificarAdministradora();
+```
