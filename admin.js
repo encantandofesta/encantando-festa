@@ -1028,7 +1028,49 @@ function gerarPDF(pedido) {
   janela.document.close();
 }
 
+// NAVEGAÇÃO DO PAINEL
+
+function mostrarSecaoAdmin(id) {
+  const secoes = [
+    "inicio-admin",
+    "produtos-admin",
+    "pedidos-admin",
+    "clientes-admin",
+    "financeiro-admin",
+    "relatorios-admin",
+    "visitas-admin",
+    "cupons-admin"
+  ];
+
+  secoes.forEach(secao => {
+    const elementoSecao = document.getElementById(secao);
+
+    if (elementoSecao) {
+      elementoSecao.hidden = secao !== id;
+    }
+  });
+
+  document.querySelectorAll(".menu a").forEach(link => {
+    link.style.fontWeight =
+      link.getAttribute("href") === `#${id}` ? "bold" : "normal";
+  });
+}
+
+document.querySelectorAll(".menu a").forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+
+    const id = link.getAttribute("href").replace("#", "");
+
+    mostrarSecaoAdmin(id);
+    history.replaceState(null, "", `#${id}`);
+  });
+});
+
 // INICIALIZAÇÃO
 
 adicionarCampoKit();
+
+mostrarSecaoAdmin("inicio-admin");
+
 verificarAdministradora();
