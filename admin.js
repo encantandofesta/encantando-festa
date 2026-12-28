@@ -83,7 +83,161 @@ function obterTemasSelecionados() {
     document.querySelectorAll(".tema-produto-checkbox:checked")
   ).map(campo => Number(campo.value));
 }
+// ADICIONAR PRODUTOS JÁ CADASTRADOS AOS TEMAS
 
+async function criarAreaVincularProdutos() {
+  if (document.getElementById("area-vincular-produtos")) return;
+
+  const area = document.createElement("section");
+  area.id = "area-vincular-produtos";
+  area.className = "produto";
+  area.style.margin = "25px 0";
+  area.style.padding = "20px";
+
+  area.innerHTML = `
+    <h2>🎀 Adicionar produtos já cadastrados aos temas</h2>
+    <p>Escolha um tema e marque os produtos que deseja colocar nele.</p>
+
+    <label for="tema-vincular">Escolha o tema:</label>
+    <select id="tema-vincular">
+      <option value="">Selecione um tema</option>
+    </select>
+
+    <div id="produtos-para-vincular" style="margin:15px 0">
+      Escolha um tema para ver os produtos.
+    </div>
+
+    <button type="button" id="btn-vincular-produtos">
+      🎈 Adicionar produtos ao tema
+    </button>
+
+    <p id="mensagem-vincular-produtos"></p>
+  `;
+
+  formularioProduto.insertAdjacentElement("afterend", area);
+
+  const seletor = area.querySelector("#tema-vincular");
+
+  temasDisponiveis.forEach(tema => {
+    const opcao = elemento("option", tema.nome);
+    opcao.value = tema.id;
+    seletor.appendChild(opcao);
+  });
+
+  seletor.addEventListener("change", carregarProdutosParaVincular);
+
+  area.querySelector("#btn-vincular-produtos")
+    .addEventListener("click", salvarVinculosProdutos);
+}
+
+async function carregarProdutosParaVincular() {
+  const temaId = document.getElementById("tema-vincular").value;
+  const area = document.getElementById("produtos-para-vincular");
+
+  area.replaceChildren();
+
+  if (!temaId) {
+    area.textContent = "Escolha um tema para ver os produtos.";
+    return;
+  }
+
+  area.textContent = "Carregando produtos...";
+
+  const { data: produtos, error } = await supabaseClient
+    .from("produtos")
+    .select("id,nome,categoria,ativo")
+    .eq("ativo", true)
+    .order("nome");
+
+  if (error) {
+    area.textContent = "Não foi possível carregar os produtos.";
+    console.error(error);
+    return;
+  }
+
+  const { data: vinculados, error: erroVinculos } = await supabaseClient
+    .from("tema_produtos")
+    .select("produto_id")
+    .eq("tema_id", Number(temaId));
+
+  if (erroVinculos) {
+    area.textContent = "Não foi possível consultar os produtos deste tema.";
+    console.error(erroVinculos);
+    return;
+  }
+
+  const idsVinculados = new Set(
+    (vinculados || []).map(item => Number(item.produto_id))
+  );
+
+  area.replaceChildren();
+
+  if (!produtos || !produtos.length) {
+    area.textContent = "Nenhum produto ativo cadastrado.";
+    return;
+  }
+
+  produtos.forEach(produto => {
+    const linha = document.createElement("label");
+    linha.style.display = "block";
+    linha.style.margin = "10px 0";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = produto.id;
+    checkbox.className = "produto-vincular-checkbox";
+    checkbox.checked = idsVinculados.has(Number(produto.id));
+    checkbox.disabled = checkbox.checked;
+
+    const texto = document.createTextNode(
+      ` 🎁 ${produto.nome} (${produto.categoria || "Sem categoria"})` +
+      (checkbox.checked ? " — Já está neste tema" : "")
+    );
+
+    linha.append(checkbox, texto);
+    area.appendChild(linha);
+  });
+}
+
+async function salvarVinculosProdutos() {
+  const temaId = document.getElementById("tema-vincular").value;
+  const mensagem = document.getElementById("mensagem-vincular-produtos");
+
+  if (!temaId) {
+    mensagem.textContent = "Escolha um tema primeiro.";
+    return;
+  }
+
+  const selecionados = Array.from(
+    document.querySelectorAll(".produto-vincular-checkbox:checked:not(:disabled)")
+  );
+
+  if (!selecionados.length) {
+    mensagem.textContent = "Marque pelo menos um produto novo.";
+    return;
+  }
+
+  const ligacoes = selecionados.map(campo => ({
+    tema_id: Number(temaId),
+    produto_id: Number(campo.value)
+  }));
+
+  mensagem.textContent = "Adicionando produtos ao tema...";
+
+  const { error } = await supabaseClient
+    .from("tema_produtos")
+    .insert(ligacoes);
+
+  if (error) {
+    console.error("Erro ao vincular produtos:", error);
+    mensagem.textContent = "Não foi possível adicionar. Confira as permissões.";
+    return;
+  }
+
+  mensagem.textContent = "Produtos adicionados ao tema com sucesso! 🎀";
+
+  await carregarProdutosParaVincular();
+}
 // FUNÇÕES AUXILIARES
 
 function dinheiro(valor) {
@@ -1297,3 +1451,4 @@ function gerarPDF(pedido) {
 adicionarCampoKit();
 verificarAdministradora();
 ```
+await criarAreaVincularProdutos();
