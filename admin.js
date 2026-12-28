@@ -1,4 +1,3 @@
-
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -12,6 +11,7 @@ const WHATSAPP_LOJA = "5579996260201";
 
 let modelosKits = [];
 let pedidosCarregados = [];
+let categoriasSalvas = [];
 
 // FUNÇÕES AUXILIARES
 
@@ -207,10 +207,12 @@ function obterOpcoesKits() {
   return opcoes.sort((a, b) => a.quantidade - b.quantidade);
 }
 
+// CATEGORIAS E DESCRIÇÕES AUTOMÁTICAS
+
 async function carregarCategorias() {
   const { data, error } = await supabaseClient
     .from("categorias")
-    .select("nome")
+    .select("nome, descricao")
     .order("nome");
 
   if (error) {
@@ -218,26 +220,53 @@ async function carregarCategorias() {
     return;
   }
 
+  categoriasSalvas = data || [];
+
   const lista = document.getElementById("categorias-salvas");
   lista.replaceChildren();
 
-  (data || []).forEach(categoria => {
+  categoriasSalvas.forEach(categoria => {
     const opcao = elemento("option");
     opcao.value = categoria.nome;
     lista.appendChild(opcao);
   });
 }
 
-async function salvarCategoria(nome) {
+// Preencher descrição ao selecionar uma categoria
+
+document.getElementById("categoria-produto")
+  .addEventListener("change", () => {
+    const nome = document
+      .getElementById("categoria-produto")
+      .value.trim();
+
+    const categoria = categoriasSalvas.find(
+      item => item.nome.toLowerCase() === nome.toLowerCase()
+    );
+
+    if (categoria) {
+      document.getElementById("descricao-produto").value =
+        categoria.descricao || "";
+    }
+  });
+
+// Salvar categoria junto com sua descrição
+
+async function salvarCategoria(nome, descricao) {
   const { error } = await supabaseClient
     .from("categorias")
     .upsert(
-      { nome },
-      { onConflict: "nome", ignoreDuplicates: true }
+      {
+        nome,
+        descricao
+      },
+      { onConflict: "nome" }
     );
 
   if (error) throw error;
 }
+
+// MODELOS DE KITS
 
 async function carregarModelosKits() {
   const { data, error } = await supabaseClient
@@ -267,31 +296,7 @@ async function carregarModelosKits() {
   });
 }
 
-document.getElementById("modelo-kit")
-  .addEventListener("change", function() {
-    const modelo = modelosKits.find(
-      item => String(item.id) === this.value
-    );
-
-    if (!modelo) return;
-
-    const lista = document.getElementById("lista-kits");
-    lista.replaceChildren();
-
-    (modelo.opcoes || []).forEach(opcao => {
-      adicionarCampoKit(opcao.quantidade, opcao.preco);
-    });
-
-   const nomeModelo = modelo.nome.trim().toLowerCase();
-const descricao = document.getElementById("descricao-produto");
-
-if (nomeModelo === "kits festa") {
-  descricao.value =
-    "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
-} else if (nomeModelo === "kit festa clássico premium") {
-  descricao.value =
-
-// SELECIONAR MODELO DE KIT E PREENCHER DESCRIÇÃO
+// SELECIONAR MODELO E PREENCHER DESCRIÇÃO
 
 document.getElementById("modelo-kit")
   .addEventListener("change", function() {
@@ -314,9 +319,11 @@ document.getElementById("modelo-kit")
     if (nomeModelo === "kits festa") {
       descricao.value =
         "Personalizados delicados e econômicos, com acabamento básico e sem laços. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕";
-    } else if (nomeModelo === "kit festa clássico premium") {
+    }
+
+    if (nomeModelo === "kit festa clássico premium") {
       descricao.value =
-        "Para quem ama uma decoração sofisticada e cheia de detalhes! Com acabamentos especiais e delicados para deixar sua festa ainda mais elegante e encantadora. Fazemos todos os temas com arte exclusiva para deixar sua festa especial! 💕✨";
+        "Para quem ama uma decoração mais sofisticada e cheia de detalhes! Um kit mais completo, com acabamentos especiais e detalhes delicados que deixam sua mesa mais rica, elegante e encantadora.";
     }
   });
 
@@ -351,6 +358,8 @@ document.getElementById("btn-salvar-modelo-kit")
 
     await carregarModelosKits();
   });
+
+// CADASTRAR PRODUTO
 
 formularioProduto.addEventListener("submit", async event => {
   event.preventDefault();
@@ -433,7 +442,8 @@ formularioProduto.addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    await salvarCategoria(categoria);
+    // Salvar ou atualizar a descrição da categoria
+    await salvarCategoria(categoria, descricao);
 
     mensagemAdmin.textContent =
       "Produto cadastrado com sucesso! 🎀";
@@ -443,7 +453,9 @@ formularioProduto.addEventListener("submit", async event => {
     document.getElementById("lista-kits").replaceChildren();
     document.getElementById("campo-preco-unidade").hidden = false;
     document.getElementById("campo-kits").hidden = true;
+
     document.getElementById("preco-produto").required = true;
+    document.getElementById("preco-produto").disabled = false;
 
     await carregarCategorias();
     await listarProdutosAdmin();
@@ -485,20 +497,22 @@ async function listarProdutosAdmin() {
   data.forEach(produto => {
     const item = document.createElement("div");
     item.className = "produto";
-const foto = document.createElement("img");
-foto.src = produto.imagem || "";
-foto.alt = `Foto de ${produto.nome}`;
-foto.style.width = "150px";
-foto.style.height = "150px";
-foto.style.objectFit = "cover";
-foto.style.borderRadius = "12px";
-foto.style.display = "block";
-foto.style.marginBottom = "12px";
-foto.onerror = () => foto.remove();
 
-if (produto.imagem) {
-  item.appendChild(foto);
-}
+    const foto = document.createElement("img");
+    foto.src = produto.imagem || "";
+    foto.alt = `Foto de ${produto.nome}`;
+    foto.style.width = "150px";
+    foto.style.height = "150px";
+    foto.style.objectFit = "cover";
+    foto.style.borderRadius = "12px";
+    foto.style.display = "block";
+    foto.style.marginBottom = "12px";
+    foto.onerror = () => foto.remove();
+
+    if (produto.imagem) {
+      item.appendChild(foto);
+    }
+
     const titulo = elemento("h3", produto.nome);
     const detalhes = elemento("p");
 
@@ -748,7 +762,7 @@ async function carregarClientes() {
   area.replaceChildren();
 
   if (!data || !data.length) {
-    area.textContent = "Ainda não há clientes cadastradas.";
+    area.textContent = "Ainda não há clientes cadastrados.";
     return;
   }
 
