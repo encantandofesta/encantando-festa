@@ -1,4 +1,4 @@
-```javascript
+
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -83,6 +83,7 @@ function obterTemasSelecionados() {
     document.querySelectorAll(".tema-produto-checkbox:checked")
   ).map(campo => Number(campo.value));
 }
+
 // ADICIONAR PRODUTOS JÁ CADASTRADOS AOS TEMAS
 
 async function criarAreaVincularProdutos() {
@@ -238,6 +239,7 @@ async function salvarVinculosProdutos() {
 
   await carregarProdutosParaVincular();
 }
+
 // FUNÇÕES AUXILIARES
 
 function dinheiro(valor) {
@@ -472,13 +474,13 @@ async function verificarAdministradora() {
   areaLogin.hidden = true;
   painelAdmin.hidden = false;
 
- await carregarCategorias();
-await carregarModelosKits();
-await listarProdutosAdmin();
-await carregarTemasAdmin();
-await carregarTemasNoFormulario();
-await criarAreaVincularProdutos();
-await carregarPainel();
+  await carregarCategorias();
+  await carregarModelosKits();
+  await listarProdutosAdmin();
+  await carregarTemasAdmin();
+  await carregarTemasNoFormulario();
+  await criarAreaVincularProdutos();
+  await carregarPainel();
 
   return true;
 }
@@ -1399,8 +1401,8 @@ function gerarPDF(pedido) {
           <td>${escaparHTML(item.quantidade || 1)}</td>
           <td>${escaparHTML(item.preco ?? "")}</td>
         </tr>
-.join("\n")  
-: `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
+      `).join("\n")
+    : `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
 
   const janela = window.open("", "_blank");
 
