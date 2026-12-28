@@ -1,5 +1,5 @@
 
-/* ENCANTANDO FESTA - ESTILO DA LOJA */
+/* ENCANTANDO FESTA - VISUAL DA LOJA */
 
 :root {
   --rosa: #e9b9d8;
@@ -18,6 +18,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 85px;
 }
 
 body {
@@ -27,14 +28,25 @@ body {
   color: var(--texto);
 }
 
+button,
+input,
+textarea {
+  font: inherit;
+}
+
 .topo {
   background: linear-gradient(135deg, var(--rosa), var(--lilas));
   padding: 30px 15px;
   text-align: center;
 }
 
-.marca-icone {
-  font-size: 35px;
+.logo {
+  width: 180px;
+  max-width: 80%;
+  height: auto;
+  display: block;
+  margin: 0 auto 10px;
+  object-fit: contain;
 }
 
 .marca h1 {
@@ -123,6 +135,12 @@ body {
   transform: translateY(-2px);
 }
 
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .secao {
   padding: 65px 7%;
 }
@@ -180,14 +198,16 @@ body {
   text-align: center;
   box-shadow: var(--sombra);
   transition: 0.3s;
+  overflow: hidden;
 }
 
 .produto:hover {
   transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(99, 61, 89, 0.16);
 }
 
 .produto-imagem {
-  height: 180px;
+  height: 220px;
   border-radius: 12px;
   background: var(--rosa-claro);
   display: flex;
@@ -201,7 +221,12 @@ body {
 .produto-imagem img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+
+.produto small {
+  color: var(--rosa-escuro);
+  font-weight: bold;
 }
 
 .produto h3 {
@@ -210,7 +235,7 @@ body {
 
 .produto p {
   min-height: 45px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .produto strong {
@@ -308,24 +333,37 @@ body {
   color: var(--rosa-escuro);
 }
 
+.dados-pedido label {
+  font-weight: bold;
+  margin-top: 8px;
+}
+
 .dados-pedido input,
 .dados-pedido textarea {
   width: 100%;
   border: 1px solid var(--rosa);
   border-radius: 8px;
-  padding: 12px;
+  padding: 13px;
   font-family: Arial, sans-serif;
   font-size: 15px;
+  background: #fffafd;
+  color: var(--texto);
 }
 
 .dados-pedido input:focus,
 .dados-pedido textarea:focus {
   outline: 2px solid var(--lilas);
+  border-color: var(--rosa-escuro);
+}
+
+.dados-pedido textarea {
+  resize: vertical;
 }
 
 .botao-whatsapp {
   margin-top: 12px;
   background: #278b50;
+  padding: 15px;
 }
 
 .botao-whatsapp:hover {
@@ -345,6 +383,11 @@ footer {
 footer p {
   margin: 7px;
   font-weight: bold;
+}
+
+footer small {
+  display: block;
+  margin-top: 15px;
 }
 
 @media (max-width: 650px) {
@@ -383,14 +426,20 @@ footer p {
     font-size: 25px;
   }
 
+  .grade-produtos {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+  }
+
+  .produto {
+    padding: 12px;
+  }
+
+  .produto-imagem {
+    height: 160px;
+  }
+
   .carrinho-caixa {
     padding: 18px;
   }
-}
-.logo {
-  width: 180px;
-  max-width: 80%;
-  height: auto;
-  display: block;
-  margin: 0 auto 10px;
 }
