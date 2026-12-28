@@ -1,10 +1,11 @@
 
 // ENCANTANDO FESTA
-// Carrinho com kits, variações de preço, pedidos e WhatsApp
+// Carrinho em janela, kits, pedidos e WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
 
 let carrinho = [];
+let modalCarrinho = null;
 
 function escaparHTML(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -23,7 +24,7 @@ function formatarDinheiro(valor) {
   });
 }
 
-// Adiciona produto ou kit ao carrinho
+// ADICIONAR PRODUTO OU KIT
 function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
   const produto = produtos.find(p => String(p.id) === String(id));
 
@@ -69,17 +70,96 @@ function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
   }
 
   atualizarCarrinho();
-
-  document.getElementById("carrinho")?.scrollIntoView({
-    behavior: "smooth"
-  });
+  abrirCarrinho();
 }
 
+// ABRIR JANELA DO CARRINHO
+function abrirCarrinho() {
+  const secao = document.getElementById("carrinho");
+  if (!secao) return;
+
+  if (!modalCarrinho) {
+    modalCarrinho = document.createElement("div");
+    modalCarrinho.id = "modal-carrinho";
+
+    modalCarrinho.style.cssText = `
+      position: fixed;
+      inset: 0;
+      background: rgba(50, 20, 45, 0.65);
+      z-index: 99999;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    `;
+
+    const caixa = document.createElement("div");
+
+    caixa.style.cssText = `
+      background: #fff8fc;
+      border-radius: 18px;
+      padding: 20px;
+      width: 100%;
+      max-width: 650px;
+      max-height: 90vh;
+      overflow-y: auto;
+      position: relative;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+    `;
+
+    const fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.textContent = "✖ Fechar";
+    fechar.style.cssText = `
+      display: block;
+      margin-left: auto;
+      margin-bottom: 15px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 10px;
+      background: #e9b9d8;
+      cursor: pointer;
+    `;
+
+    fechar.onclick = fecharCarrinho;
+
+    caixa.appendChild(fechar);
+    caixa.appendChild(secao);
+    modalCarrinho.appendChild(caixa);
+    document.body.appendChild(modalCarrinho);
+
+    modalCarrinho.addEventListener("click", evento => {
+      if (evento.target === modalCarrinho) {
+        fecharCarrinho();
+      }
+    });
+  }
+
+  secao.hidden = false;
+  modalCarrinho.style.display = "flex";
+  document.body.style.overflow = "hidden";
+
+  atualizarCarrinho();
+}
+
+// FECHAR JANELA
+function fecharCarrinho() {
+  if (!modalCarrinho) return;
+
+  modalCarrinho.style.display = "none";
+  document.body.style.overflow = "";
+
+  const secao = document.getElementById("carrinho");
+  if (secao) secao.hidden = true;
+}
+
+// REMOVER PRODUTO
 function removerCarrinho(chave) {
   carrinho = carrinho.filter(item => item.chave !== chave);
   atualizarCarrinho();
 }
 
+// ALTERAR QUANTIDADE
 function alterarQuantidade(chave, quantidade) {
   const item = carrinho.find(p => p.chave === chave);
   if (!item) return;
@@ -93,6 +173,7 @@ function alterarQuantidade(chave, quantidade) {
   atualizarCarrinho();
 }
 
+// MOSTRAR DADOS PARA FINALIZAR
 function mostrarFinalizacao() {
   if (carrinho.length === 0) {
     alert("Adicione pelo menos um produto ao carrinho.");
@@ -105,9 +186,13 @@ function mostrarFinalizacao() {
   if (dados) dados.hidden = false;
   if (botao) botao.hidden = true;
 
-  dados?.scrollIntoView({ behavior: "smooth", block: "start" });
+  dados?.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
 }
 
+// ATUALIZAR CARRINHO
 function atualizarCarrinho() {
   const lista = document.getElementById("itens-carrinho");
   const total = document.getElementById("total-carrinho");
@@ -121,13 +206,16 @@ function atualizarCarrinho() {
   );
 
   const valorTotal = carrinho.reduce(
-    (soma, item) => soma + Number(item.preco || 0) * item.quantidade, 0
+    (soma, item) =>
+      soma + Number(item.preco || 0) * item.quantidade,
+    0
   );
 
   if (quantidade) quantidade.textContent = totalItens;
 
   if (total) {
     const consulta = carrinho.some(item => Number(item.preco) <= 0);
+
     total.textContent = formatarDinheiro(valorTotal) +
       (consulta ? " + itens sob consulta" : "");
   }
@@ -141,15 +229,22 @@ function atualizarCarrinho() {
       </p>
     `;
 
-    if (secaoCarrinho) secaoCarrinho.hidden = true;
     if (dados) dados.hidden = true;
     if (botaoContinuar) botaoContinuar.hidden = false;
+
+    if (modalCarrinho) {
+      fecharCarrinho();
+    }
+
     return;
   }
 
-  if (secaoCarrinho) secaoCarrinho.hidden = false;
-  if (dados) dados.hidden = true;
-  if (botaoContinuar) botaoContinuar.hidden = false;
+  if (dados && !dados.hidden) {
+    // Mantém a etapa de preenchimento se a cliente já abriu.
+  } else {
+    if (dados) dados.hidden = true;
+    if (botaoContinuar) botaoContinuar.hidden = false;
+  }
 
   lista.innerHTML = carrinho.map(item => {
     const subtotal = Number(item.preco || 0) * item.quantidade;
@@ -159,18 +254,16 @@ function atualizarCarrinho() {
         <strong>${escaparHTML(item.nome)}</strong>
 
         ${item.opcao_kit ? `
-          <p>Kit com ${item.opcao_kit.quantidade} peças</p>
+          <p>🎁 Kit com ${item.opcao_kit.quantidade} peças</p>
         ` : ""}
 
-        <p>Preço por ${item.opcao_kit ? "kit" : "unidade"}:
-          ${formatarDinheiro(item.preco)}
-        </p>
+        <p>Preço: ${formatarDinheiro(item.preco)}</p>
 
-        <p>Quantidade de ${item.opcao_kit ? "kits" : "unidades"}:
-          ${item.quantidade}
-        </p>
+        <p>Quantidade: ${item.quantidade}</p>
 
-        <p>Subtotal: <strong>${formatarDinheiro(subtotal)}</strong></p>
+        <p>Subtotal:
+          <strong>${formatarDinheiro(subtotal)}</strong>
+        </p>
 
         <button type="button"
           onclick="alterarQuantidade('${escaparHTML(item.chave)}', ${item.quantidade + 1})">
@@ -184,13 +277,14 @@ function atualizarCarrinho() {
 
         <button type="button"
           onclick="removerCarrinho('${escaparHTML(item.chave)}')">
-          Remover
+          🗑️ Remover
         </button>
       </div>
     `;
   }).join("");
 }
 
+// FINALIZAR E ENVIAR PEDIDO PELO WHATSAPP
 async function finalizarPedido() {
   if (carrinho.length === 0) {
     alert("Seu carrinho está vazio.");
@@ -228,7 +322,9 @@ async function finalizarPedido() {
   const janelaWhatsApp = window.open("about:blank", "_blank");
 
   const total = carrinho.reduce(
-    (soma, item) => soma + Number(item.preco || 0) * item.quantidade, 0
+    (soma, item) =>
+      soma + Number(item.preco || 0) * item.quantidade,
+    0
   );
 
   const produtosPedido = carrinho.map(item => ({
@@ -274,7 +370,7 @@ async function finalizarPedido() {
       mensagem += `\n- ${item.nome}`;
 
       if (item.opcao_kit) {
-        mensagem += `\n  Opção: Kit com ${item.opcao_kit.quantidade} peças`;
+        mensagem += `\n  Kit com ${item.opcao_kit.quantidade} peças`;
       }
 
       mensagem += `\n  Quantidade: ${item.quantidade}`;
@@ -295,7 +391,8 @@ async function finalizarPedido() {
 
     mensagem += "\n\nAguardo o retorno. Obrigada! 🎀";
 
-    const link = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
+    const link =
+      `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
 
     if (janelaWhatsApp && !janelaWhatsApp.closed) {
       janelaWhatsApp.location.href = link;
@@ -313,6 +410,7 @@ async function finalizarPedido() {
     }
 
     alert("Não foi possível registrar o pedido. Tente novamente.");
+
   } finally {
     if (botao) {
       botao.disabled = false;
@@ -320,5 +418,23 @@ async function finalizarPedido() {
     }
   }
 }
+
+// CLIQUE NO CARRINHO DO MENU
+document.addEventListener("DOMContentLoaded", () => {
+  const linkCarrinho =
+    document.querySelector('.menu a[href="#carrinho"]');
+
+  if (linkCarrinho) {
+    linkCarrinho.innerHTML =
+      '🛒 Carrinho (<span id="quantidade-carrinho">0</span>)';
+
+    linkCarrinho.addEventListener("click", evento => {
+      evento.preventDefault();
+      abrirCarrinho();
+    });
+  }
+
+  atualizarCarrinho();
+});
 
 atualizarCarrinho();
