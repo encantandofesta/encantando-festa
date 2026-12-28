@@ -71,9 +71,6 @@ let pedidosCarregados = [];
   });
 }
 
-async function criarAreaVincularProdutos() {
-  if (document.getElementById("area-vincular-produtos")) return;
-
   const area = document.createElement("section");
   area.id = "area-vincular-produtos";
   area.className = "produto";
