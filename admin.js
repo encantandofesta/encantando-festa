@@ -181,7 +181,6 @@ let pedidosCarregados = [];
   });
 }
 
-async function salvarVinculosProdutos() {
   const temaId = document.getElementById("tema-vincular").value;
   const mensagem = document.getElementById("mensagem-vincular-produtos");
 
