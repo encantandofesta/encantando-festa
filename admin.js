@@ -32,8 +32,6 @@ let pedidosCarregados = [];
     descricao.parentElement.insertBefore(campo, descricao);
   }
 }
-
-async function carregarTemasNoFormulario() {
   criarSeletorTemasProduto();
 
   const area = document.getElementById("opcoes-temas-produto");
