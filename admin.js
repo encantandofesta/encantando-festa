@@ -925,3 +925,154 @@ function gerarPDF(pedido) {
 
 adicionarCampoKit();
 verificarAdministradora();
+
+// TEMAS DA FESTA
+
+const formularioTema = document.getElementById("form-tema");
+const listaTemas = document.getElementById("lista-temas");
+const avisoTema = document.getElementById("aviso-tema");
+
+async function carregarTemasAdmin() {
+  if (!listaTemas) return;
+
+  listaTemas.textContent = "Carregando temas...";
+
+  const { data, error } = await supabaseClient
+    .from("temas")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    listaTemas.textContent = "Erro ao carregar temas.";
+    console.error(error);
+    return;
+  }
+
+  listaTemas.replaceChildren();
+
+  if (!data || !data.length) {
+    listaTemas.textContent = "Nenhum tema cadastrado ainda.";
+    return;
+  }
+
+  data.forEach(tema => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+
+    const nome = elemento("h3", tema.nome);
+    const descricao = elemento("p", tema.descricao || "");
+    const status = elemento("p", tema.ativo ? "Ativo" : "Inativo");
+
+    caixa.append(nome);
+
+    if (tema.imagem) {
+      const foto = document.createElement("img");
+      foto.src = tema.imagem;
+      foto.alt = tema.nome;
+      foto.style.maxWidth = "180px";
+      foto.style.borderRadius = "10px";
+      caixa.appendChild(foto);
+    }
+
+    caixa.append(descricao, status);
+
+    const ativar = elemento(
+      "button",
+      tema.ativo ? "Desativar tema" : "Ativar tema"
+    );
+
+    ativar.type = "button";
+    ativar.addEventListener("click", async () => {
+      const { error } = await supabaseClient
+        .from("temas")
+        .update({ ativo: !tema.ativo })
+        .eq("id", tema.id);
+
+      if (error) {
+        alert("Não foi possível alterar o tema.");
+        console.error(error);
+        return;
+      }
+
+      await carregarTemasAdmin();
+    });
+
+    const excluir = elemento("button", "Excluir tema");
+    excluir.type = "button";
+
+    excluir.addEventListener("click", async () => {
+      if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
+
+      const { error } = await supabaseClient
+        .from("temas")
+        .delete()
+        .eq("id", tema.id);
+
+      if (error) {
+        alert("Não foi possível excluir o tema.");
+        console.error(error);
+        return;
+      }
+
+      await carregarTemasAdmin();
+    });
+
+    caixa.append(ativar, excluir);
+    listaTemas.appendChild(caixa);
+  });
+}
+
+if (formularioTema) {
+  formularioTema.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    avisoTema.textContent = "Salvando tema...";
+
+    const nome = document.getElementById("nome-tema").value.trim();
+    const arquivo = document.getElementById("foto-tema").files[0];
+    const descricao = document.getElementById("mensagem-tema").value.trim();
+
+    if (!nome || !arquivo || !arquivo.type.startsWith("image/")) {
+      avisoTema.textContent = "Informe o nome e escolha uma imagem válida.";
+      return;
+    }
+
+    try {
+      const extensao = arquivo.name.split(".").pop()
+        .replace(/[^a-zA-Z0-9]/g, "");
+
+      const nomeArquivo = `tema-${Date.now()}-${crypto.randomUUID()}.${extensao}`;
+
+      const { error: erroFoto } = await supabaseClient.storage
+        .from("fotos-produtos")
+        .upload(nomeArquivo, arquivo);
+
+      if (erroFoto) throw erroFoto;
+
+      const { data: fotoPublica } = supabaseClient.storage
+        .from("fotos-produtos")
+        .getPublicUrl(nomeArquivo);
+
+      const { error } = await supabaseClient
+        .from("temas")
+        .insert({
+          nome,
+          imagem: fotoPublica.publicUrl,
+          descricao,
+          ativo: true
+        });
+
+      if (error) throw error;
+
+      avisoTema.textContent = "Tema cadastrado com sucesso! 🎀";
+      formularioTema.reset();
+
+      await carregarTemasAdmin();
+
+    } catch (erro) {
+      console.error(erro);
+      avisoTema.textContent =
+        "Não foi possível salvar. Confira as permissões de fotos e temas.";
+    }
+  });
+}
