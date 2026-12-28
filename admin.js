@@ -1399,8 +1399,8 @@ function gerarPDF(pedido) {
           <td>${escaparHTML(item.quantidade || 1)}</td>
           <td>${escaparHTML(item.preco ?? "")}</td>
         </tr>
-      `).join("")
-    : `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
+.join("\n")  
+: `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
 
   const janela = window.open("", "_blank");
 
