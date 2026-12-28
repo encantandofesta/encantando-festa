@@ -1,11 +1,12 @@
 
 // ENCANTANDO FESTA
-// Carrinho em janela, kits, pedidos e WhatsApp
+// Carrinho, kits, pedidos e confirmação com WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
 
 let carrinho = [];
 let modalCarrinho = null;
+let linkWhatsAppPedido = "";
 
 function escaparHTML(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -110,6 +111,7 @@ function abrirCarrinho() {
     const fechar = document.createElement("button");
     fechar.type = "button";
     fechar.textContent = "✖ Fechar";
+
     fechar.style.cssText = `
       display: block;
       margin-left: auto;
@@ -197,7 +199,6 @@ function atualizarCarrinho() {
   const lista = document.getElementById("itens-carrinho");
   const total = document.getElementById("total-carrinho");
   const quantidade = document.getElementById("quantidade-carrinho");
-  const secaoCarrinho = document.getElementById("carrinho");
   const dados = document.getElementById("dados-pedido");
   const botaoContinuar = document.getElementById("botao-continuar");
 
@@ -232,15 +233,11 @@ function atualizarCarrinho() {
     if (dados) dados.hidden = true;
     if (botaoContinuar) botaoContinuar.hidden = false;
 
-    if (modalCarrinho) {
-      fecharCarrinho();
-    }
-
     return;
   }
 
   if (dados && !dados.hidden) {
-    // Mantém a etapa de preenchimento se a cliente já abriu.
+    // Mantém os dados da cliente visíveis.
   } else {
     if (dados) dados.hidden = true;
     if (botaoContinuar) botaoContinuar.hidden = false;
@@ -258,7 +255,6 @@ function atualizarCarrinho() {
         ` : ""}
 
         <p>Preço: ${formatarDinheiro(item.preco)}</p>
-
         <p>Quantidade: ${item.quantidade}</p>
 
         <p>Subtotal:
@@ -284,7 +280,97 @@ function atualizarCarrinho() {
   }).join("");
 }
 
-// FINALIZAR E ENVIAR PEDIDO PELO WHATSAPP
+// MOSTRAR CONFIRMAÇÃO DO PEDIDO
+function mostrarPedidoFinalizado() {
+  const anterior = document.getElementById("confirmacao-pedido");
+
+  if (anterior) anterior.remove();
+
+  const confirmacao = document.createElement("div");
+  confirmacao.id = "confirmacao-pedido";
+
+  confirmacao.style.cssText = `
+    position: fixed;
+    inset: 0;
+    z-index: 100001;
+    background: rgba(50, 20, 45, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  `;
+
+  confirmacao.innerHTML = `
+    <div style="
+      background: #fff8fc;
+      padding: 28px 22px;
+      border-radius: 20px;
+      max-width: 430px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+    ">
+      <div style="font-size: 48px;">🎀💖</div>
+
+      <h2 style="color: #a33d79;">
+        Pedido finalizado com sucesso!
+      </h2>
+
+      <p style="color: #60465a; line-height: 1.6;">
+        Seu pedido foi registrado na Encantando Festa.
+        Agora envie os detalhes pelo WhatsApp para nossa loja
+        confirmar seu atendimento.
+      </p>
+
+      <a
+        href="${linkWhatsAppPedido}"
+        target="_blank"
+        rel="noopener noreferrer"
+        style="
+          display: block;
+          margin-top: 22px;
+          padding: 15px;
+          background: #25D366;
+          color: white;
+          text-decoration: none;
+          font-weight: bold;
+          border-radius: 12px;
+          font-size: 16px;
+        "
+      >
+        📲 Enviar pedido pelo WhatsApp
+      </a>
+
+      <button
+        type="button"
+        id="fechar-confirmacao-pedido"
+        style="
+          margin-top: 12px;
+          padding: 12px 20px;
+          background: #e9b9d8;
+          color: #542b49;
+          border: none;
+          border-radius: 10px;
+          cursor: pointer;
+        "
+      >
+        Fechar
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(confirmacao);
+
+  document.body.style.overflow = "hidden";
+
+  document.getElementById("fechar-confirmacao-pedido")
+    .addEventListener("click", () => {
+      confirmacao.remove();
+      document.body.style.overflow = "";
+    });
+}
+
+// FINALIZAR E REGISTRAR PEDIDO
 async function finalizarPedido() {
   if (carrinho.length === 0) {
     alert("Seu carrinho está vazio.");
@@ -318,8 +404,6 @@ async function finalizarPedido() {
     botao.disabled = true;
     botao.textContent = "Registrando pedido...";
   }
-
-  const janelaWhatsApp = window.open("about:blank", "_blank");
 
   const total = carrinho.reduce(
     (soma, item) =>
@@ -391,30 +475,27 @@ async function finalizarPedido() {
 
     mensagem += "\n\nAguardo o retorno. Obrigada! 🎀";
 
-    const link =
+    linkWhatsAppPedido =
       `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
 
-    if (janelaWhatsApp && !janelaWhatsApp.closed) {
-      janelaWhatsApp.location.href = link;
-    } else {
-      window.location.href = link;
-    }
+    // Limpa o carrinho somente depois de salvar o pedido.
+    carrinho = [];
+    atualizarCarrinho();
 
-    alert("Pedido registrado! Agora envie a mensagem pelo WhatsApp.");
+    fecharCarrinho();
+
+    // Mostra a confirmação e deixa a cliente escolher enviar.
+    mostrarPedidoFinalizado();
 
   } catch (erro) {
     console.error("Erro ao registrar pedido:", erro);
-
-    if (janelaWhatsApp && !janelaWhatsApp.closed) {
-      janelaWhatsApp.close();
-    }
 
     alert("Não foi possível registrar o pedido. Tente novamente.");
 
   } finally {
     if (botao) {
       botao.disabled = false;
-      botao.textContent = "Enviar pedido pelo WhatsApp";
+      botao.textContent = "Finalizar pedido";
     }
   }
 }
