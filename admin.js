@@ -261,8 +261,6 @@ function pedidoEhVenda(pedido) {
   return !["orcamento", "cancelado"].includes(pedido.status);
 }
 
-// TEMAS DA FESTA
-
 const formularioTema = document.getElementById("form-tema");
 const listaTemas = document.getElementById("lista-temas");
 const avisoTema = document.getElementById("aviso-tema");
