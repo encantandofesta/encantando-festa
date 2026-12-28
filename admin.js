@@ -13,213 +13,6 @@ const WHATSAPP_LOJA = "5579996260201";
 let modelosKits = [];
 let pedidosCarregados = [];
 
-
-  const campo = document.createElement("div");
-  campo.id = "seletor-temas-produto";
-  campo.style.margin = "15px 0";
-
-  campo.innerHTML = `
-    <h3>🎈 Escolha os temas deste produto</h3>
-    <p>Marque todos os temas aos quais este produto pertence.</p>
-    <div id="opcoes-temas-produto">
-      Carregando temas...
-    </div>
-  `;
-
-  const descricao = document.getElementById("descricao-produto");
-
-  if (descricao && descricao.parentElement) {
-    descricao.parentElement.insertBefore(campo, descricao);
-  }
-}
-  criarSeletorTemasProduto();
-
-  const area = document.getElementById("opcoes-temas-produto");
-
-  const { data, error } = await supabaseClient
-    .from("temas")
-    .select("id,nome")
-    .eq("ativo", true)
-    .order("nome");
-
-  if (error) {
-    area.textContent = "Não foi possível carregar os temas.";
-    console.error(error);
-    return;
-  }
-
-  temasDisponiveis = data || [];
-  area.replaceChildren();
-
-  if (!temasDisponiveis.length) {
-    area.textContent = "Cadastre primeiro um tema na seção Temas da Festa.";
-    return;
-  }
-
-  temasDisponiveis.forEach(tema => {
-    const linha = document.createElement("label");
-    linha.style.display = "block";
-    linha.style.margin = "8px 0";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = tema.id;
-    checkbox.className = "tema-produto-checkbox";
-
-    linha.append(checkbox, document.createTextNode(" 🎀 " + tema.nome));
-    area.appendChild(linha);
-  });
-}
-
-  const area = document.createElement("section");
-  area.id = "area-vincular-produtos";
-  area.className = "produto";
-  area.style.margin = "25px 0";
-  area.style.padding = "20px";
-
-  area.innerHTML = `
-    <h2>🎀 Adicionar produtos já cadastrados aos temas</h2>
-    <p>Escolha um tema e marque os produtos que deseja colocar nele.</p>
-
-    <label for="tema-vincular">Escolha o tema:</label>
-    <select id="tema-vincular">
-      <option value="">Selecione um tema</option>
-    </select>
-
-    <div id="produtos-para-vincular" style="margin:15px 0">
-      Escolha um tema para ver os produtos.
-    </div>
-
-    <button type="button" id="btn-vincular-produtos">
-      🎈 Adicionar produtos ao tema
-    </button>
-
-    <p id="mensagem-vincular-produtos"></p>
-  `;
-
-  formularioProduto.insertAdjacentElement("afterend", area);
-
-  const seletor = area.querySelector("#tema-vincular");
-
-  temasDisponiveis.forEach(tema => {
-    const opcao = elemento("option", tema.nome);
-    opcao.value = tema.id;
-    seletor.appendChild(opcao);
-  });
-
-  seletor.addEventListener("change", carregarProdutosParaVincular);
-
-  area.querySelector("#btn-vincular-produtos")
-    .addEventListener("click", salvarVinculosProdutos);
-}
-
-  const temaId = document.getElementById("tema-vincular").value;
-  const area = document.getElementById("produtos-para-vincular");
-
-  area.replaceChildren();
-
-  if (!temaId) {
-    area.textContent = "Escolha um tema para ver os produtos.";
-    return;
-  }
-
-  area.textContent = "Carregando produtos...";
-
-  const { data: produtos, error } = await supabaseClient
-    .from("produtos")
-    .select("id,nome,categoria,ativo")
-    .eq("ativo", true)
-    .order("nome");
-
-  if (error) {
-    area.textContent = "Não foi possível carregar os produtos.";
-    console.error(error);
-    return;
-  }
-
-  const { data: vinculados, error: erroVinculos } = await supabaseClient
-    .from("tema_produtos")
-    .select("produto_id")
-    .eq("tema_id", Number(temaId));
-
-  if (erroVinculos) {
-    area.textContent = "Não foi possível consultar os produtos deste tema.";
-    console.error(erroVinculos);
-    return;
-  }
-
-  const idsVinculados = new Set(
-    (vinculados || []).map(item => Number(item.produto_id))
-  );
-
-  area.replaceChildren();
-
-  if (!produtos || !produtos.length) {
-    area.textContent = "Nenhum produto ativo cadastrado.";
-    return;
-  }
-
-  produtos.forEach(produto => {
-    const linha = document.createElement("label");
-    linha.style.display = "block";
-    linha.style.margin = "10px 0";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = produto.id;
-    checkbox.className = "produto-vincular-checkbox";
-    checkbox.checked = idsVinculados.has(Number(produto.id));
-    checkbox.disabled = checkbox.checked;
-
-    const texto = document.createTextNode(
-      ` 🎁 ${produto.nome} (${produto.categoria || "Sem categoria"})` +
-      (checkbox.checked ? " — Já está neste tema" : "")
-    );
-
-    linha.append(checkbox, texto);
-    area.appendChild(linha);
-  });
-}
-
-  const temaId = document.getElementById("tema-vincular").value;
-  const mensagem = document.getElementById("mensagem-vincular-produtos");
-
-  if (!temaId) {
-    mensagem.textContent = "Escolha um tema primeiro.";
-    return;
-  }
-
-  const selecionados = Array.from(
-    document.querySelectorAll(".produto-vincular-checkbox:checked:not(:disabled)")
-  );
-
-  if (!selecionados.length) {
-    mensagem.textContent = "Marque pelo menos um produto novo.";
-    return;
-  }
-
-  const ligacoes = selecionados.map(campo => ({
-    tema_id: Number(temaId),
-    produto_id: Number(campo.value)
-  }));
-
-  mensagem.textContent = "Adicionando produtos ao tema...";
-
-  const { error } = await supabaseClient
-    .from("tema_produtos")
-    .insert(ligacoes);
-
-  if (error) {
-    console.error("Erro ao vincular produtos:", error);
-    mensagem.textContent = "Não foi possível adicionar. Confira as permissões.";
-    return;
-  }
-
-  mensagem.textContent = "Produtos adicionados ao tema com sucesso! 🎀";
-
-  await carregarProdutosParaVincular();
-}
-
 // FUNÇÕES AUXILIARES
 
 function dinheiro(valor) {
@@ -261,164 +54,6 @@ function pedidoEhVenda(pedido) {
   return !["orcamento", "cancelado"].includes(pedido.status);
 }
 
-const formularioTema = document.getElementById("form-tema");
-const listaTemas = document.getElementById("lista-temas");
-const avisoTema = document.getElementById("aviso-tema");
-
-async function carregarTemasAdmin() {
-  if (!listaTemas) return;
-
-  listaTemas.textContent = "Carregando temas...";
-
-  const { data, error } = await supabaseClient
-    .from("temas")
-    .select("*")
-    .order("criado_em", { ascending: false });
-
-  if (error) {
-    listaTemas.textContent = "Erro ao carregar temas.";
-    console.error("Erro ao carregar temas:", error);
-    return;
-  }
-
-  listaTemas.replaceChildren();
-
-  if (!data || !data.length) {
-    listaTemas.textContent = "Nenhum tema cadastrado ainda.";
-    return;
-  }
-
-  data.forEach(tema => {
-    const caixa = document.createElement("div");
-    caixa.className = "produto";
-
-    const nome = elemento("h3", tema.nome);
-    const descricao = elemento("p", tema.descricao || "");
-    const status = elemento("p", tema.ativo ? "Ativo" : "Inativo");
-
-    caixa.appendChild(nome);
-
-    if (tema.imagem) {
-      const foto = document.createElement("img");
-      foto.src = tema.imagem;
-      foto.alt = tema.nome;
-      foto.style.maxWidth = "180px";
-      foto.style.borderRadius = "10px";
-      caixa.appendChild(foto);
-    }
-
-    caixa.append(descricao, status);
-
-    const ativar = elemento(
-      "button",
-      tema.ativo ? "Desativar tema" : "Ativar tema"
-    );
-
-    ativar.type = "button";
-
-    ativar.addEventListener("click", async () => {
-      const { error } = await supabaseClient
-        .from("temas")
-        .update({ ativo: !tema.ativo })
-        .eq("id", tema.id);
-
-      if (error) {
-        alert("Não foi possível alterar o tema.");
-        console.error(error);
-        return;
-      }
-
-      await carregarTemasAdmin();
-      await carregarTemasNoFormulario();
-    });
-
-    const excluir = elemento("button", "Excluir tema");
-    excluir.type = "button";
-
-    excluir.addEventListener("click", async () => {
-      if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
-
-      const { error } = await supabaseClient
-        .from("temas")
-        .delete()
-        .eq("id", tema.id);
-
-      if (error) {
-        alert("Não foi possível excluir o tema.");
-        console.error(error);
-        return;
-      }
-
-      await carregarTemasAdmin();
-      await carregarTemasNoFormulario();
-    });
-
-    caixa.append(ativar, excluir);
-    listaTemas.appendChild(caixa);
-  });
-}
-
-if (formularioTema) {
-  formularioTema.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    if (!avisoTema) return;
-
-    avisoTema.textContent = "Salvando tema...";
-
-    const nome = document.getElementById("nome-tema").value.trim();
-    const arquivo = document.getElementById("foto-tema").files[0];
-    const descricao = document.getElementById("mensagem-tema").value.trim();
-
-    if (!nome || !arquivo || !arquivo.type.startsWith("image/")) {
-      avisoTema.textContent =
-        "Informe o nome e escolha uma imagem válida.";
-      return;
-    }
-
-    try {
-      const extensao = arquivo.name.split(".").pop()
-        .replace(/[^a-zA-Z0-9]/g, "");
-
-      const nomeArquivo =
-        `tema-${Date.now()}-${crypto.randomUUID()}.${extensao}`;
-
-      const { error: erroFoto } = await supabaseClient.storage
-        .from("fotos-produtos")
-        .upload(nomeArquivo, arquivo);
-
-      if (erroFoto) throw erroFoto;
-
-      const { data: fotoPublica } = supabaseClient.storage
-        .from("fotos-produtos")
-        .getPublicUrl(nomeArquivo);
-
-      const { error } = await supabaseClient
-        .from("temas")
-        .insert({
-          nome,
-          imagem: fotoPublica.publicUrl,
-          descricao,
-          ativo: true
-        });
-
-      if (error) throw error;
-
-      avisoTema.textContent = "Tema cadastrado com sucesso! 🎀";
-      formularioTema.reset();
-
-      await carregarTemasAdmin();
-      await carregarTemasNoFormulario();
-
-    } catch (erro) {
-      console.error("Erro ao cadastrar tema:", erro);
-
-      avisoTema.textContent =
-        "Não foi possível salvar. Confira as permissões de fotos e temas.";
-    }
-  });
-}
-
 // LOGIN E SEGURANÇA
 
 async function verificarAdministradora() {
@@ -455,9 +90,6 @@ async function verificarAdministradora() {
   await carregarCategorias();
   await carregarModelosKits();
   await listarProdutosAdmin();
-  await carregarTemasAdmin();
-  await carregarTemasNoFormulario();
-  await criarAreaVincularProdutos();
   await carregarPainel();
 
   return true;
@@ -684,7 +316,6 @@ formularioProduto.addEventListener("submit", async event => {
   const descricao = document.getElementById("descricao-produto").value.trim();
   const arquivo = document.getElementById("foto-produto").files[0];
   const tipo = tipoPreco.value;
-  const temasSelecionados = obterTemasSelecionados();
 
   let preco = 0;
   let opcoesKit = [];
@@ -741,9 +372,7 @@ formularioProduto.addEventListener("submit", async event => {
       .from("fotos-produtos")
       .getPublicUrl(nomeArquivo);
 
-    // CADASTRAR PRODUTO E RECEBER O ID
-
-    const { data: produtoCriado, error } = await supabaseClient
+    const { error } = await supabaseClient
       .from("produtos")
       .insert({
         nome,
@@ -754,37 +383,9 @@ formularioProduto.addEventListener("submit", async event => {
         ativo: true,
         tipo_preco: tipo,
         opcoes_kit: opcoesKit
-      })
-      .select("id")
-      .single();
+      });
 
     if (error) throw error;
-
-    // ASSOCIAR O PRODUTO AOS TEMAS ESCOLHIDOS
-
-    if (temasSelecionados.length > 0) {
-      const ligacoes = temasSelecionados.map(temaId => ({
-        tema_id: temaId,
-        produto_id: produtoCriado.id
-      }));
-
-      const { error: erroTemas } = await supabaseClient
-        .from("tema_produtos")
-        .insert(ligacoes);
-
-      if (erroTemas) {
-        console.error(
-          "Produto criado, mas os temas não foram associados:",
-          erroTemas
-        );
-
-        mensagemAdmin.textContent =
-          "Produto cadastrado, mas não foi possível associar os temas. Não cadastre novamente. Confira as permissões.";
-
-        await listarProdutosAdmin();
-        return;
-      }
-    }
 
     await salvarCategoria(categoria);
 
