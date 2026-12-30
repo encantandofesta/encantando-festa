@@ -1891,3 +1891,173 @@ mostrarSecaoAdmin("inicio-admin");
 atualizarOrcamento();
 
 verificarAdministradora();
+
+
+// ==========================================
+// REGISTRAR PEDIDO E PAGAMENTO PELO ORÇAMENTO
+// ==========================================
+
+const botaoRegistrarPedido = document.createElement("button");
+
+botaoRegistrarPedido.type = "button";
+botaoRegistrarPedido.textContent = "Registrar pedido e pagamento";
+
+document
+  .getElementById("orcamento-limpar")
+  .insertAdjacentElement("beforebegin", botaoRegistrarPedido);
+
+botaoRegistrarPedido.addEventListener("click", registrarPedidoOrcamento);
+
+async function registrarPedidoOrcamento() {
+  if (!itensOrcamento.length) {
+    alert("Adicione pelo menos um produto ao orçamento.");
+    return;
+  }
+
+  const cliente = document
+    .getElementById("orcamento-cliente")
+    .value.trim();
+
+  const whatsapp = document
+    .getElementById("orcamento-whatsapp")
+    .value.trim();
+
+  if (!cliente) {
+    alert("Informe o nome da cliente antes de registrar o pedido.");
+    return;
+  }
+
+  const subtotal = itensOrcamento.reduce(
+    (soma, item) => soma + item.quantidade * item.preco,
+    0
+  );
+
+  const desconto = Number(
+    document.getElementById("orcamento-desconto").value || 0
+  );
+
+  const total = Math.max(0, subtotal - desconto);
+
+  const valorInformado = prompt(
+    `Valor total do pedido: ${dinheiro(total)}\n\nQuanto a cliente já pagou?`,
+    total.toFixed(2)
+  );
+
+  if (valorInformado === null) return;
+
+  const valorPago = Number(
+    valorInformado.replace(",", ".")
+  );
+
+  if (
+    !Number.isFinite(valorPago) ||
+    valorPago < 0 ||
+    valorPago > total
+  ) {
+    alert("Informe um valor válido, entre zero e o total do pedido.");
+    return;
+  }
+
+  let formaPagamento = "";
+
+  if (valorPago > 0) {
+    formaPagamento = prompt(
+      "Qual foi a forma de pagamento?\n\nDigite: Pix, Dinheiro ou Cartão",
+      "Pix"
+    );
+
+    if (formaPagamento === null) return;
+
+    formaPagamento = formaPagamento.trim();
+
+    if (!formaPagamento) {
+      alert("Informe a forma de pagamento.");
+      return;
+    }
+  }
+
+  const statusPagamento =
+    valorPago >= total
+      ? "pago"
+      : valorPago > 0
+        ? "parcial"
+        : "pendente";
+
+  const observacoes = document
+    .getElementById("orcamento-observacoes")
+    .value.trim();
+
+  const produtos = itensOrcamento.map(item => ({
+    nome: item.nome,
+    quantidade: item.quantidade,
+    preco: item.preco,
+    total: item.quantidade * item.preco
+  }));
+
+  botaoRegistrarPedido.disabled = true;
+  botaoRegistrarPedido.textContent = "Registrando pedido...";
+
+  try {
+    const { data: pedido, error } = await supabaseClient
+      .from("pedidos")
+      .insert({
+        cliente_nome: cliente,
+        cliente_whatsapp: whatsapp,
+        tema_festa: "Orçamento Encantando Festa",
+        valor_total: total,
+        valor_pago: valorPago,
+        forma_pagamento: formaPagamento || null,
+        status_pagamento: statusPagamento,
+        produtos: produtos,
+        status: "pedido_feito",
+        observacoes: observacoes
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    if (valorPago > 0) {
+      const { error: erroFinanceiro } = await supabaseClient
+        .from("movimentacoes_financeiras")
+        .insert({
+          tipo: "entrada",
+          descricao: `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${cliente} (${formaPagamento})`,
+          valor: valorPago
+        });
+
+      if (erroFinanceiro) {
+        console.error("Erro ao lançar pagamento:", erroFinanceiro);
+
+        alert(
+          "O pedido foi registrado, mas o pagamento não entrou no Financeiro. Registre essa entrada manualmente para não perder o controle."
+        );
+      } else {
+        alert("Pedido registrado e pagamento lançado no Financeiro! 🎀");
+      }
+    } else {
+      alert("Pedido registrado! O pagamento está pendente.");
+    }
+
+    itensOrcamento = [];
+
+    document.getElementById("orcamento-cliente").value = "";
+    document.getElementById("orcamento-whatsapp").value = "";
+    document.getElementById("orcamento-desconto").value = "0";
+    document.getElementById("orcamento-observacoes").value = "";
+
+    atualizarOrcamento();
+
+    await carregarPainel();
+
+  } catch (erro) {
+    console.error("Erro ao registrar pedido:", erro);
+
+    alert(
+      "Não foi possível registrar o pedido. Confira a conexão e tente novamente."
+    );
+  } finally {
+    botaoRegistrarPedido.disabled = false;
+    botaoRegistrarPedido.textContent = "Registrar pedido e pagamento";
+  }
+}
