@@ -269,8 +269,9 @@ async function verificarAdministradora() {
   await carregarSugestoesCategorias();
   await carregarDescricoesSalvas();
   await listarProdutosAdmin();
-  await carregarProdutosOrcamento();
-  await carregarPainel();
+ await carregarProdutosOrcamento();
+await carregarTemasAdmin();
+await carregarPainel();
 
   return true;
 }
