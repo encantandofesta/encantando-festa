@@ -15,7 +15,6 @@ document.addEventListener("DOMContentLoaded", () => {
   if (campoPesquisa) {
     campoPesquisa.addEventListener("input", () => {
       termoPesquisa = campoPesquisa.value;
-      mostrarProdutos();
 
 // MOSTRAR NO MÁXIMO TRÊS FILEIRAS
 // Na vitrine: somente foto, nome e preço.
