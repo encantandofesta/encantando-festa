@@ -11,6 +11,8 @@ const WHATSAPP_LOJA = "5579996260201";
 
 let modelosKits = [];
 let pedidosCarregados = [];
+let produtosOrcamento = [];
+let itensOrcamento = [];
 
 // FUNÇÕES AUXILIARES
 
@@ -131,7 +133,6 @@ async function carregarDescricoesSalvas() {
     ])
   ];
 
-  // Importa descrições antigas para a biblioteca.
   if (descricoesProdutos.length) {
     const registros = [
       ...new Set(descricoesProdutos)
@@ -201,7 +202,6 @@ async function salvarDescricaoBiblioteca(descricao) {
   await carregarDescricoesSalvas();
 }
 
-// Escolher descrição salva e preencher o campo.
 const seletorDescricao = document.getElementById("descricao-salva");
 
 if (seletorDescricao) {
@@ -251,6 +251,7 @@ async function verificarAdministradora() {
   await carregarSugestoesCategorias();
   await carregarDescricoesSalvas();
   await listarProdutosAdmin();
+  await carregarProdutosOrcamento();
   await carregarPainel();
 
   return true;
@@ -398,8 +399,6 @@ async function carregarModelosKits() {
   });
 }
 
-// SELECIONAR MODELO SEM ALTERAR A DESCRIÇÃO
-
 document.getElementById("modelo-kit")
   .addEventListener("change", function() {
     const modelo = modelosKits.find(
@@ -415,8 +414,6 @@ document.getElementById("modelo-kit")
       adicionarCampoKit(opcao.quantidade, opcao.preco);
     });
   });
-
-// SALVAR MODELO DE KITS
 
 document.getElementById("btn-salvar-modelo-kit")
   .addEventListener("click", async () => {
@@ -531,7 +528,6 @@ formularioProduto.addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    // Salva a descrição na biblioteca.
     await salvarDescricaoBiblioteca(descricao);
 
     mensagemAdmin.textContent =
@@ -549,6 +545,7 @@ formularioProduto.addEventListener("submit", async event => {
     await listarProdutosAdmin();
     await carregarSugestoesCategorias();
     await carregarDescricoesSalvas();
+    await carregarProdutosOrcamento();
 
   } catch (erro) {
     console.error(erro);
@@ -659,6 +656,7 @@ async function listarProdutosAdmin() {
     descricaoEdicao.rows = 5;
 
     const tipoEdicao = document.createElement("select");
+
     [
       ["unidade", "Preço por unidade"],
       ["kit", "Preço por quantidade / kits"]
@@ -667,6 +665,7 @@ async function listarProdutosAdmin() {
       opcao.value = valor;
       tipoEdicao.appendChild(opcao);
     });
+
     tipoEdicao.value = produto.tipo_preco === "kit" ? "kit" : "unidade";
 
     const precoEdicao = document.createElement("input");
@@ -838,6 +837,7 @@ async function listarProdutosAdmin() {
         if (novoArquivo) {
           const extensao = novoArquivo.name.split(".").pop()
             .replace(/[^a-zA-Z0-9]/g, "");
+
           const nomeArquivo =
             `${Date.now()}-${crypto.randomUUID()}.${extensao}`;
 
@@ -870,13 +870,21 @@ async function listarProdutosAdmin() {
         if (error) throw error;
 
         await salvarDescricaoBiblioteca(novaDescricao);
+
         alert("Produto atualizado com sucesso! 🎀");
+
         await listarProdutosAdmin();
         await carregarSugestoesCategorias();
         await carregarDescricoesSalvas();
+        await carregarProdutosOrcamento();
+
       } catch (erro) {
         console.error("Erro ao editar produto:", erro);
-        alert("Não foi possível salvar as alterações. Confira a conexão e as permissões.");
+
+        alert(
+          "Não foi possível salvar as alterações. Confira a conexão e as permissões."
+        );
+
         salvarEdicao.disabled = false;
         salvarEdicao.textContent = "Salvar alterações";
       }
@@ -900,6 +908,7 @@ async function listarProdutosAdmin() {
         console.error(error);
       } else {
         await listarProdutosAdmin();
+        await carregarProdutosOrcamento();
       }
     });
 
@@ -921,6 +930,7 @@ async function listarProdutosAdmin() {
         await listarProdutosAdmin();
         await carregarSugestoesCategorias();
         await carregarDescricoesSalvas();
+        await carregarProdutosOrcamento();
       }
     });
 
@@ -937,6 +947,407 @@ async function listarProdutosAdmin() {
     listaProdutos.appendChild(item);
   });
 }
+// FAZER ORÇAMENTO - USO EXCLUSIVO DO PAINEL ADMINISTRATIVO
+
+async function carregarProdutosOrcamento() {
+  const seletor = document.getElementById("orcamento-produto");
+
+  if (!seletor) return;
+
+  seletor.replaceChildren();
+
+  const inicial = elemento("option", "Escolher produto cadastrado");
+  inicial.value = "";
+  seletor.appendChild(inicial);
+
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("*")
+    .order("nome");
+
+  if (error) {
+    console.error("Erro ao carregar produtos para orçamento:", error);
+    seletor.replaceChildren(
+      elemento("option", "Não foi possível carregar os produtos")
+    );
+    return;
+  }
+
+  produtosOrcamento = data || [];
+
+  produtosOrcamento.forEach(produto => {
+    const opcao = elemento(
+      "option",
+      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`
+    );
+
+    opcao.value = produto.id;
+    seletor.appendChild(opcao);
+  });
+}
+
+const seletorProdutoOrcamento =
+  document.getElementById("orcamento-produto");
+
+seletorProdutoOrcamento.addEventListener("change", () => {
+  const produto = produtosOrcamento.find(
+    item => String(item.id) === seletorProdutoOrcamento.value
+  );
+
+  const areaKit = document.getElementById("orcamento-area-kit");
+  const seletorKit = document.getElementById("orcamento-kit");
+
+  seletorKit.replaceChildren();
+
+  if (!produto || produto.tipo_preco !== "kit") {
+    areaKit.hidden = true;
+    return;
+  }
+
+  const opcoes = Array.isArray(produto.opcoes_kit)
+    ? produto.opcoes_kit
+    : [];
+
+  if (!opcoes.length) {
+    areaKit.hidden = true;
+    alert("Este produto não possui opções de kit cadastradas.");
+    return;
+  }
+
+  opcoes.forEach((kit, indice) => {
+    const opcao = elemento(
+      "option",
+      `${kit.quantidade} peças — ${dinheiro(kit.preco)}`
+    );
+
+    opcao.value = String(indice);
+    seletorKit.appendChild(opcao);
+  });
+
+  areaKit.hidden = false;
+});
+
+function atualizarOrcamento() {
+  const lista = document.getElementById("orcamento-lista-itens");
+  const resumo = document.getElementById("orcamento-resumo");
+  const campoMensagem = document.getElementById("orcamento-mensagem");
+
+  lista.replaceChildren();
+
+  if (!itensOrcamento.length) {
+    lista.textContent = "Nenhum item adicionado.";
+  }
+
+  let subtotal = 0;
+
+  itensOrcamento.forEach((item, indice) => {
+    const totalItem = item.quantidade * item.preco;
+    subtotal += totalItem;
+
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+    caixa.style.marginBottom = "10px";
+
+    caixa.append(
+      elemento("h4", item.nome),
+      elemento(
+        "p",
+        `${item.quantidade} x ${dinheiro(item.preco)} = ${dinheiro(totalItem)}`
+      )
+    );
+
+    const remover = elemento("button", "Remover item");
+    remover.type = "button";
+
+    remover.addEventListener("click", () => {
+      itensOrcamento.splice(indice, 1);
+      atualizarOrcamento();
+    });
+
+    caixa.appendChild(remover);
+    lista.appendChild(caixa);
+  });
+
+  const campoDesconto = document.getElementById("orcamento-desconto");
+  let desconto = Number(campoDesconto.value);
+
+  if (!Number.isFinite(desconto) || desconto < 0) {
+    desconto = 0;
+  }
+
+  if (desconto > subtotal) {
+    desconto = subtotal;
+    campoDesconto.value = subtotal.toFixed(2);
+  }
+
+  const total = Math.max(0, subtotal - desconto);
+
+  resumo.replaceChildren(
+    elemento("p", `Subtotal: ${dinheiro(subtotal)}`),
+    elemento("p", `Desconto: ${dinheiro(desconto)}`),
+    elemento("h3", `Total: ${dinheiro(total)}`)
+  );
+
+  const cliente = document
+    .getElementById("orcamento-cliente")
+    .value.trim();
+
+  const observacoes = document
+    .getElementById("orcamento-observacoes")
+    .value.trim();
+
+  const linhasItens = itensOrcamento.map(item => {
+    const totalItem = item.quantidade * item.preco;
+
+    return `${item.nome} — ${item.quantidade} x ${dinheiro(item.preco)} = ${dinheiro(totalItem)}`;
+  });
+
+  let mensagem = `🎀 *ENCANTANDO FESTA*
+
+`;
+
+  if (cliente) {
+    mensagem += `Cliente: ${cliente}
+
+`;
+  }
+
+  mensagem += `Segue abaixo o orçamento com os itens e valores solicitados:
+
+`;
+
+  mensagem += linhasItens.length
+    ? linhasItens.join("\n")
+    : "[Adicione os produtos do orçamento]";
+
+  mensagem += `
+
+Subtotal: ${dinheiro(subtotal)}
+
+Desconto: ${dinheiro(desconto)}
+
+*Total: ${dinheiro(total)}*`;
+
+  if (observacoes) {
+    mensagem += `
+
+Observações: ${observacoes}`;
+  }
+
+  mensagem += `
+
+Aguardo o seu retorno para darmos continuidade!`;
+
+  campoMensagem.value = mensagem;
+}
+
+// Adicionar produto já cadastrado.
+
+document.getElementById("orcamento-adicionar-produto")
+  .addEventListener("click", () => {
+    const produto = produtosOrcamento.find(
+      item => String(item.id) === seletorProdutoOrcamento.value
+    );
+
+    if (!produto) {
+      alert("Escolha um produto cadastrado.");
+      return;
+    }
+
+    const quantidade = Number(
+      document.getElementById("orcamento-quantidade").value
+    );
+
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
+      alert("Informe uma quantidade válida.");
+      return;
+    }
+
+    let preco = Number(produto.preco);
+    let nome = produto.nome;
+
+    if (produto.tipo_preco === "kit") {
+      const indice = Number(
+        document.getElementById("orcamento-kit").value
+      );
+
+      const opcoes = Array.isArray(produto.opcoes_kit)
+        ? produto.opcoes_kit
+        : [];
+
+      const kit = opcoes[indice];
+
+      if (!kit) {
+        alert("Escolha uma opção de kit.");
+        return;
+      }
+
+      preco = Number(kit.preco);
+      nome += ` (${kit.quantidade} peças)`;
+    }
+
+    if (!Number.isFinite(preco) || preco <= 0) {
+      alert("O produto está sem um preço válido.");
+      return;
+    }
+
+    itensOrcamento.push({
+      nome,
+      quantidade,
+      preco
+    });
+
+    document.getElementById("orcamento-quantidade").value = "1";
+
+    atualizarOrcamento();
+  });
+
+// Adicionar item que não está no catálogo.
+
+document.getElementById("orcamento-adicionar-avulso")
+  .addEventListener("click", () => {
+    const nome = document
+      .getElementById("orcamento-item-nome")
+      .value.trim();
+
+    const quantidade = Number(
+      document.getElementById("orcamento-item-quantidade").value
+    );
+
+    const preco = Number(
+      document.getElementById("orcamento-item-preco").value
+    );
+
+    if (!nome) {
+      alert("Informe o nome do item.");
+      return;
+    }
+
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
+      alert("Informe uma quantidade válida.");
+      return;
+    }
+
+    if (!Number.isFinite(preco) || preco <= 0) {
+      alert("Informe um preço válido.");
+      return;
+    }
+
+    itensOrcamento.push({
+      nome,
+      quantidade,
+      preco
+    });
+
+    document.getElementById("orcamento-item-nome").value = "";
+    document.getElementById("orcamento-item-quantidade").value = "1";
+    document.getElementById("orcamento-item-preco").value = "";
+
+    atualizarOrcamento();
+  });
+
+// Atualizar mensagem quando alterar desconto, cliente ou observações.
+
+[
+  "orcamento-desconto",
+  "orcamento-cliente",
+  "orcamento-observacoes"
+].forEach(id => {
+  document.getElementById(id).addEventListener("input", atualizarOrcamento);
+});
+
+// Copiar mensagem.
+
+document.getElementById("orcamento-copiar")
+  .addEventListener("click", async () => {
+    if (!itensOrcamento.length) {
+      alert("Adicione pelo menos um item ao orçamento.");
+      return;
+    }
+
+    const mensagem = document.getElementById("orcamento-mensagem").value;
+
+    try {
+      await navigator.clipboard.writeText(mensagem);
+      alert("Mensagem copiada! 🎀");
+    } catch (erro) {
+      const campo = document.getElementById("orcamento-mensagem");
+      campo.focus();
+      campo.select();
+
+      const copiou = document.execCommand("copy");
+
+      if (copiou) {
+        alert("Mensagem copiada! 🎀");
+      } else {
+        alert("Não foi possível copiar automaticamente. Selecione e copie a mensagem.");
+      }
+    }
+  });
+
+// Enviar orçamento pelo WhatsApp.
+
+document.getElementById("orcamento-whatsapp-enviar")
+  .addEventListener("click", () => {
+    if (!itensOrcamento.length) {
+      alert("Adicione pelo menos um item ao orçamento.");
+      return;
+    }
+
+    const telefoneInformado = document
+      .getElementById("orcamento-whatsapp")
+      .value.trim();
+
+    let telefone = telefoneInformado.replace(/\D/g, "");
+
+    if (telefone && telefone.length <= 11) {
+      telefone = "55" + telefone;
+    }
+
+    if (telefone && (telefone.length < 12 || telefone.length > 13)) {
+      alert("Confira o número de WhatsApp do cliente.");
+      return;
+    }
+
+    const mensagem = document.getElementById("orcamento-mensagem").value;
+
+    const destino = telefone
+      ? `https://wa.me/${telefone}`
+      : "https://wa.me/";
+
+    const url = `${destino}?text=${encodeURIComponent(mensagem)}`;
+
+    window.open(url, "_blank");
+  });
+
+// Limpar orçamento atual.
+
+document.getElementById("orcamento-limpar")
+  .addEventListener("click", () => {
+    if (
+      itensOrcamento.length &&
+      !confirm("Deseja limpar todos os itens deste orçamento?")
+    ) {
+      return;
+    }
+
+    itensOrcamento = [];
+
+    document.getElementById("orcamento-cliente").value = "";
+    document.getElementById("orcamento-whatsapp").value = "";
+    document.getElementById("orcamento-quantidade").value = "1";
+    document.getElementById("orcamento-item-nome").value = "";
+    document.getElementById("orcamento-item-quantidade").value = "1";
+    document.getElementById("orcamento-item-preco").value = "";
+    document.getElementById("orcamento-desconto").value = "0";
+    document.getElementById("orcamento-observacoes").value = "";
+    document.getElementById("orcamento-produto").value = "";
+
+    document.getElementById("orcamento-area-kit").hidden = true;
+    document.getElementById("orcamento-kit").replaceChildren();
+
+    atualizarOrcamento();
+  });
 
 // PAINEL: PEDIDOS, CLIENTES, FINANCEIRO E RELATÓRIOS
 
@@ -1430,6 +1841,7 @@ function mostrarSecaoAdmin(id) {
   const secoes = [
     "inicio-admin",
     "produtos-admin",
+    "orcamento-admin",
     "pedidos-admin",
     "clientes-admin",
     "financeiro-admin",
@@ -1450,6 +1862,11 @@ function mostrarSecaoAdmin(id) {
     link.style.fontWeight =
       link.getAttribute("href") === `#${id}` ? "bold" : "normal";
   });
+
+  if (id === "orcamento-admin") {
+    carregarProdutosOrcamento();
+    atualizarOrcamento();
+  }
 }
 
 document.querySelectorAll(".menu a").forEach(link => {
@@ -1467,9 +1884,10 @@ document.querySelectorAll(".menu a").forEach(link => {
 
 adicionarCampoKit();
 
-// Inicializa corretamente os campos de preço e kits.
 tipoPreco.dispatchEvent(new Event("change"));
 
 mostrarSecaoAdmin("inicio-admin");
+
+atualizarOrcamento();
 
 verificarAdministradora();
