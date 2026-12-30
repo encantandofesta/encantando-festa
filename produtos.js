@@ -1,6 +1,5 @@
-
 // ENCANTANDO FESTA
-// Vitrine com escolha de kits, quantidades, preços e pesquisa
+// Vitrine com escolha de kits, descrições, preços e pesquisa
 
 let produtos = [];
 let categoriaSelecionada = "Todos";
@@ -42,6 +41,44 @@ function normalizarPesquisa(valor) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
+}
+
+// COMPATIBILIDADE COM KITS ANTIGOS E NOVOS
+function descricaoOpcaoKit(opcao) {
+  if (opcao?.descricao) {
+    return String(opcao.descricao);
+  }
+
+  if (opcao?.quantidade !== undefined && opcao?.quantidade !== null) {
+    return `${opcao.quantidade} peças`;
+  }
+
+  return "Opção de kit";
+}
+
+function opcoesDoKit(produto) {
+  if (!Array.isArray(produto.opcoes_kit)) return [];
+
+  return produto.opcoes_kit
+    .map(opcao => ({
+      descricao: descricaoOpcaoKit(opcao),
+      quantidade: opcao.quantidade ?? null,
+      preco: Number(opcao.preco)
+    }))
+    .filter(opcao =>
+      opcao.descricao.trim() !== "" &&
+      Number.isFinite(opcao.preco) &&
+      opcao.preco >= 0
+    );
+}
+
+function precoInicial(produto) {
+  if (produto.tipo_preco === "kit") {
+    const opcoes = opcoesDoKit(produto);
+    return opcoes.length ? opcoes[0].preco : Number(produto.preco || 0);
+  }
+
+  return Number(produto.preco || 0);
 }
 
 async function carregarProdutos() {
@@ -93,32 +130,6 @@ function carregarFiltros() {
   });
 }
 
-function opcoesDoKit(produto) {
-  if (!Array.isArray(produto.opcoes_kit)) return [];
-
-  return produto.opcoes_kit
-    .map(opcao => ({
-      quantidade: Number(opcao.quantidade),
-      preco: Number(opcao.preco)
-    }))
-    .filter(opcao =>
-      Number.isFinite(opcao.quantidade) &&
-      opcao.quantidade > 0 &&
-      Number.isFinite(opcao.preco) &&
-      opcao.preco >= 0
-    )
-    .sort((a, b) => a.quantidade - b.quantidade);
-}
-
-function precoInicial(produto) {
-  if (produto.tipo_preco === "kit") {
-    const opcoes = opcoesDoKit(produto);
-    return opcoes.length ? opcoes[0].preco : Number(produto.preco || 0);
-  }
-
-  return Number(produto.preco || 0);
-}
-
 function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
   if (!vitrine) return;
@@ -134,7 +145,13 @@ function mostrarProdutos() {
       const nome = normalizarPesquisa(produto.nome);
       const descricao = normalizarPesquisa(produto.descricao);
 
-      return nome.includes(busca) || descricao.includes(busca);
+      const kits = opcoesDoKit(produto)
+        .map(opcao => normalizarPesquisa(opcao.descricao))
+        .join(" ");
+
+      return nome.includes(busca) ||
+        descricao.includes(busca) ||
+        kits.includes(busca);
     });
   }
 
@@ -195,7 +212,7 @@ function abrirDetalhesProduto(id) {
   const opcoes = opcoesDoKit(produto);
 
   if (ehKit && !opcoes.length) {
-    alert("Este kit ainda não possui opções de quantidade e preço cadastradas.");
+    alert("Este kit ainda não possui opções cadastradas.");
     return;
   }
 
@@ -237,7 +254,7 @@ function abrirDetalhesProduto(id) {
               ${indice === 0 ? "checked" : ""}>
 
             <span>
-              ${opcao.quantidade} peças —
+              ${escaparTexto(opcao.descricao)} —
               <strong>${dinheiroProduto(opcao.preco)}</strong>
             </span>
           </label>
@@ -379,7 +396,8 @@ function abrirDetalhesProduto(id) {
 
   campoQuantidade.addEventListener("input", atualizarSubtotal);
 
-  modal.querySelector("#fechar-modal-produto").addEventListener("click", fecharDetalhesProduto);
+  modal.querySelector("#fechar-modal-produto")
+    .addEventListener("click", fecharDetalhesProduto);
 
   modal.addEventListener("click", evento => {
     if (evento.target === modal) fecharDetalhesProduto();
