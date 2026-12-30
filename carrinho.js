@@ -1,5 +1,5 @@
 
- // ENCANTANDO FESTA
+// ENCANTANDO FESTA
 // Carrinho, kits, pedidos e confirmação com WhatsApp
 
 const WHATSAPP_NUMERO = "5579996260201";
@@ -25,6 +25,17 @@ function formatarDinheiro(valor) {
   });
 }
 
+// DESCRIÇÃO DE KITS NOVOS E ANTIGOS
+function descricaoOpcaoCarrinho(opcao) {
+  if (opcao?.descricao) return String(opcao.descricao);
+
+  if (opcao?.quantidade !== undefined && opcao?.quantidade !== null) {
+    return `${opcao.quantidade} peças`;
+  }
+
+  return "Opção de kit";
+}
+
 // ADICIONAR PRODUTO OU KIT
 function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
   const produto = produtos.find(p => String(p.id) === String(id));
@@ -45,12 +56,12 @@ function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
     ? Number(opcaoKit.preco)
     : Number(produto.preco || 0);
 
-  const quantidadePecas = ehKit
-    ? Number(opcaoKit.quantidade)
-    : null;
+  const descricaoKit = ehKit
+    ? descricaoOpcaoCarrinho(opcaoKit)
+    : "";
 
   const chave = ehKit
-    ? `${produto.id}-kit-${quantidadePecas}`
+    ? `${produto.id}-kit-${descricaoKit}-${preco}`
     : `${produto.id}-unidade`;
 
   const existente = carrinho.find(item => item.chave === chave);
@@ -64,7 +75,8 @@ function adicionarCarrinho(id, quantidade = 1, opcaoKit = null) {
       preco,
       quantidade: Number(quantidade),
       opcao_kit: ehKit ? {
-        quantidade: quantidadePecas,
+        descricao: descricaoKit,
+        quantidade: opcaoKit.quantidade ?? null,
         preco
       } : null
     });
@@ -131,9 +143,7 @@ function abrirCarrinho() {
     document.body.appendChild(modalCarrinho);
 
     modalCarrinho.addEventListener("click", evento => {
-      if (evento.target === modalCarrinho) {
-        fecharCarrinho();
-      }
+      if (evento.target === modalCarrinho) fecharCarrinho();
     });
   }
 
@@ -207,8 +217,7 @@ function atualizarCarrinho() {
   );
 
   const valorTotal = carrinho.reduce(
-    (soma, item) =>
-      soma + Number(item.preco || 0) * item.quantidade,
+    (soma, item) => soma + Number(item.preco || 0) * item.quantidade,
     0
   );
 
@@ -216,7 +225,6 @@ function atualizarCarrinho() {
 
   if (total) {
     const consulta = carrinho.some(item => Number(item.preco) <= 0);
-
     total.textContent = formatarDinheiro(valorTotal) +
       (consulta ? " + itens sob consulta" : "");
   }
@@ -232,7 +240,6 @@ function atualizarCarrinho() {
 
     if (dados) dados.hidden = true;
     if (botaoContinuar) botaoContinuar.hidden = false;
-
     return;
   }
 
@@ -251,7 +258,7 @@ function atualizarCarrinho() {
         <strong>${escaparHTML(item.nome)}</strong>
 
         ${item.opcao_kit ? `
-          <p>🎁 Kit com ${item.opcao_kit.quantidade} peças</p>
+          <p>🎁 ${escaparHTML(descricaoOpcaoCarrinho(item.opcao_kit))}</p>
         ` : ""}
 
         <p>Preço: ${formatarDinheiro(item.preco)}</p>
@@ -283,7 +290,6 @@ function atualizarCarrinho() {
 // MOSTRAR CONFIRMAÇÃO DO PEDIDO
 function mostrarPedidoFinalizado() {
   const anterior = document.getElementById("confirmacao-pedido");
-
   if (anterior) anterior.remove();
 
   const confirmacao = document.createElement("div");
@@ -360,7 +366,6 @@ function mostrarPedidoFinalizado() {
   `;
 
   document.body.appendChild(confirmacao);
-
   document.body.style.overflow = "hidden";
 
   document.getElementById("fechar-confirmacao-pedido")
@@ -406,8 +411,7 @@ async function finalizarPedido() {
   }
 
   const total = carrinho.reduce(
-    (soma, item) =>
-      soma + Number(item.preco || 0) * item.quantidade,
+    (soma, item) => soma + Number(item.preco || 0) * item.quantidade,
     0
   );
 
@@ -454,7 +458,7 @@ async function finalizarPedido() {
       mensagem += `\n- ${item.nome}`;
 
       if (item.opcao_kit) {
-        mensagem += `\n  Kit com ${item.opcao_kit.quantidade} peças`;
+        mensagem += `\n  ${descricaoOpcaoCarrinho(item.opcao_kit)}`;
       }
 
       mensagem += `\n  Quantidade: ${item.quantidade}`;
