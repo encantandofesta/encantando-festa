@@ -1,7 +1,9 @@
+
 // ENCANTANDO FESTA
-// Vitrine com escolha de kits, descrições, preços e pesquisa
+// Vitrine com produtos aleatórios, kits, descrições, preços e pesquisa
 
 let produtos = [];
+let produtosAleatorios = [];
 let categoriaSelecionada = "Todos";
 let termoPesquisa = "";
 
@@ -16,6 +18,8 @@ document.addEventListener("DOMContentLoaded", () => {
       mostrarProdutos();
     });
   }
+
+  window.addEventListener("resize", mostrarProdutos);
 });
 
 function escaparTexto(valor) {
@@ -43,7 +47,44 @@ function normalizarPesquisa(valor) {
     .trim();
 }
 
+// SORTEAR PRODUTOS ALEATORIAMENTE
+
+function embaralharProdutos(lista) {
+  const resultado = [...lista];
+
+  for (let i = resultado.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [resultado[i], resultado[j]] = [
+      resultado[j],
+      resultado[i]
+    ];
+  }
+
+  return resultado;
+}
+
+// DESCOBRIR QUANTAS COLUNAS A VITRINE POSSUI
+
+function contarColunasVitrine() {
+  const vitrine = document.getElementById("lista-produtos");
+
+  if (!vitrine) return 3;
+
+  const estilo = window.getComputedStyle(vitrine);
+  const colunas = estilo.gridTemplateColumns;
+
+  if (colunas && colunas !== "none") {
+    const quantidade = colunas.split(" ").filter(Boolean).length;
+
+    if (quantidade > 0) return quantidade;
+  }
+
+  return window.innerWidth <= 650 ? 2 : 3;
+}
+
 // COMPATIBILIDADE COM KITS ANTIGOS E NOVOS
+
 function descricaoOpcaoKit(opcao) {
   if (opcao?.descricao) {
     return String(opcao.descricao);
@@ -75,16 +116,23 @@ function opcoesDoKit(produto) {
 function precoInicial(produto) {
   if (produto.tipo_preco === "kit") {
     const opcoes = opcoesDoKit(produto);
-    return opcoes.length ? opcoes[0].preco : Number(produto.preco || 0);
+
+    return opcoes.length
+      ? opcoes[0].preco
+      : Number(produto.preco || 0);
   }
 
   return Number(produto.preco || 0);
 }
 
+// CARREGAR PRODUTOS
+
 async function carregarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
 
-  if (vitrine) vitrine.innerHTML = "<p>Carregando produtos...</p>";
+  if (vitrine) {
+    vitrine.innerHTML = "<p>Carregando produtos...</p>";
+  }
 
   const { data, error } = await supabaseClient
     .from("produtos")
@@ -94,17 +142,29 @@ async function carregarProdutos() {
 
   if (error) {
     console.error("Erro ao carregar produtos:", error);
-    if (vitrine) vitrine.innerHTML = "<p>Não foi possível carregar os produtos.</p>";
+
+    if (vitrine) {
+      vitrine.innerHTML =
+        "<p>Não foi possível carregar os produtos.</p>";
+    }
+
     return;
   }
 
   produtos = data || [];
+
+  // Sorteia a ordem uma vez por carregamento da loja.
+  produtosAleatorios = embaralharProdutos(produtos);
+
   carregarFiltros();
   mostrarProdutos();
 }
 
+// FILTROS DE CATEGORIAS
+
 function carregarFiltros() {
   const area = document.getElementById("filtros-categorias");
+
   if (!area) return;
 
   const categorias = [
@@ -124,19 +184,25 @@ function carregarFiltros() {
   area.querySelectorAll("button").forEach(botao => {
     botao.addEventListener("click", () => {
       categoriaSelecionada = botao.dataset.categoria;
+
       carregarFiltros();
       mostrarProdutos();
     });
   });
 }
 
+// MOSTRAR NO MÁXIMO TRÊS FILEIRAS
+
 function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
+
   if (!vitrine) return;
 
   let lista = categoriaSelecionada === "Todos"
-    ? produtos
-    : produtos.filter(p => p.categoria === categoriaSelecionada);
+    ? produtosAleatorios
+    : produtosAleatorios.filter(
+        p => p.categoria === categoriaSelecionada
+      );
 
   const busca = normalizarPesquisa(termoPesquisa);
 
@@ -156,12 +222,21 @@ function mostrarProdutos() {
   }
 
   if (!lista.length) {
-    vitrine.innerHTML = "<p>Nenhum produto encontrado. Tente outra pesquisa. 🎀</p>";
+    vitrine.innerHTML =
+      "<p>Nenhum produto encontrado. Tente outra pesquisa. 🎀</p>";
+
     return;
   }
 
+  // Três fileiras, considerando as colunas da tela.
+  const quantidadeColunas = contarColunasVitrine();
+  const limiteProdutos = quantidadeColunas * 3;
+
+  lista = lista.slice(0, limiteProdutos);
+
   vitrine.innerHTML = lista.map(produto => {
     const preco = precoInicial(produto);
+
     const textoPreco = produto.tipo_preco === "kit"
       ? `A partir de ${dinheiroProduto(preco)}`
       : dinheiroProduto(preco);
@@ -182,7 +257,9 @@ function mostrarProdutos() {
         </button>
 
         <h3>${escaparTexto(produto.nome)}</h3>
+
         <p>${escaparTexto(produto.descricao || "")}</p>
+
         <strong>${textoPreco}</strong>
 
         <button
@@ -202,8 +279,13 @@ function mostrarProdutos() {
   });
 }
 
+// ABRIR DETALHES DO PRODUTO
+
 function abrirDetalhesProduto(id) {
-  const produto = produtos.find(p => String(p.id) === String(id));
+  const produto = produtos.find(
+    p => String(p.id) === String(id)
+  );
+
   if (!produto) return;
 
   fecharDetalhesProduto();
@@ -305,6 +387,7 @@ function abrirDetalhesProduto(id) {
         ">
 
       <h2>${escaparTexto(produto.nome)}</h2>
+
       <p>${escaparTexto(produto.descricao || "")}</p>
 
       ${opcoesHTML}
@@ -354,13 +437,21 @@ function abrirDetalhesProduto(id) {
 
   const campoQuantidade = modal.querySelector("#quantidade-produto");
   const subtotal = modal.querySelector("#subtotal-produto");
-  const radios = modal.querySelectorAll('input[name="opcao-kit"]');
+
+  const radios = modal.querySelectorAll(
+    'input[name="opcao-kit"]'
+  );
 
   function opcaoSelecionada() {
     if (!ehKit) return null;
 
-    const selecionado = modal.querySelector('input[name="opcao-kit"]:checked');
-    return selecionado ? opcoes[Number(selecionado.value)] : null;
+    const selecionado = modal.querySelector(
+      'input[name="opcao-kit"]:checked'
+    );
+
+    return selecionado
+      ? opcoes[Number(selecionado.value)]
+      : null;
   }
 
   function atualizarSubtotal() {
@@ -372,7 +463,10 @@ function abrirDetalhesProduto(id) {
     }
 
     const opcao = opcaoSelecionada();
-    const preco = ehKit ? opcao?.preco : Number(produto.preco || 0);
+
+    const preco = ehKit
+      ? opcao?.preco
+      : Number(produto.preco || 0);
 
     subtotal.textContent = dinheiroProduto(preco * quantidade);
   }
@@ -381,18 +475,23 @@ function abrirDetalhesProduto(id) {
     radio.addEventListener("change", atualizarSubtotal);
   });
 
-  modal.querySelector("#diminuir-quantidade").addEventListener("click", () => {
-    campoQuantidade.value = Math.max(
-      1,
-      (parseInt(campoQuantidade.value, 10) || 1) - 1
-    );
-    atualizarSubtotal();
-  });
+  modal.querySelector("#diminuir-quantidade")
+    .addEventListener("click", () => {
+      campoQuantidade.value = Math.max(
+        1,
+        (parseInt(campoQuantidade.value, 10) || 1) - 1
+      );
 
-  modal.querySelector("#aumentar-quantidade").addEventListener("click", () => {
-    campoQuantidade.value = (parseInt(campoQuantidade.value, 10) || 1) + 1;
-    atualizarSubtotal();
-  });
+      atualizarSubtotal();
+    });
+
+  modal.querySelector("#aumentar-quantidade")
+    .addEventListener("click", () => {
+      campoQuantidade.value =
+        (parseInt(campoQuantidade.value, 10) || 1) + 1;
+
+      atualizarSubtotal();
+    });
 
   campoQuantidade.addEventListener("input", atualizarSubtotal);
 
@@ -400,38 +499,44 @@ function abrirDetalhesProduto(id) {
     .addEventListener("click", fecharDetalhesProduto);
 
   modal.addEventListener("click", evento => {
-    if (evento.target === modal) fecharDetalhesProduto();
+    if (evento.target === modal) {
+      fecharDetalhesProduto();
+    }
   });
 
-  modal.querySelector("#adicionar-produto-modal").addEventListener("click", () => {
-    const quantidade = Math.max(
-      1,
-      parseInt(campoQuantidade.value, 10) || 1
-    );
+  modal.querySelector("#adicionar-produto-modal")
+    .addEventListener("click", () => {
+      const quantidade = Math.max(
+        1,
+        parseInt(campoQuantidade.value, 10) || 1
+      );
 
-    if (typeof adicionarCarrinho !== "function") {
-      alert("Não foi possível acessar o carrinho. Atualize a página.");
-      return;
-    }
-
-    if (ehKit) {
-      const opcao = opcaoSelecionada();
-
-      if (!opcao) {
-        alert("Escolha uma opção de kit.");
+      if (typeof adicionarCarrinho !== "function") {
+        alert("Não foi possível acessar o carrinho. Atualize a página.");
         return;
       }
 
-      adicionarCarrinho(produto.id, quantidade, opcao);
-    } else {
-      adicionarCarrinho(produto.id, quantidade);
-    }
+      if (ehKit) {
+        const opcao = opcaoSelecionada();
 
-    fecharDetalhesProduto();
-  });
+        if (!opcao) {
+          alert("Escolha uma opção de kit.");
+          return;
+        }
+
+        adicionarCarrinho(produto.id, quantidade, opcao);
+      } else {
+        adicionarCarrinho(produto.id, quantidade);
+      }
+
+      fecharDetalhesProduto();
+    });
 }
+
+// FECHAR DETALHES
 
 function fecharDetalhesProduto() {
   const modal = document.getElementById("modal-detalhes-produto");
+
   if (modal) modal.remove();
 }
