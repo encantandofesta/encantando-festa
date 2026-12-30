@@ -1,3 +1,4 @@
+
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -53,6 +54,23 @@ function inicioSemana() {
 
 function pedidoEhVenda(pedido) {
   return !["orcamento", "cancelado"].includes(pedido.status);
+}
+
+// COMPATIBILIDADE COM KITS ANTIGOS E NOVOS
+
+function descricaoOpcaoKit(opcao) {
+  if (opcao?.descricao) {
+    return String(opcao.descricao);
+  }
+
+  if (
+    opcao?.quantidade !== undefined &&
+    opcao?.quantidade !== null
+  ) {
+    return `${opcao.quantidade} peças`;
+  }
+
+  return "Opção de kit";
 }
 
 // CATEGORIAS E BIBLIOTECA DE DESCRIÇÕES
@@ -305,24 +323,25 @@ tipoPreco.addEventListener("change", () => {
   campoPreco.required = unidade;
   campoPreco.disabled = !unidade;
 
-  document.querySelectorAll(".quantidade-kit, .preco-kit")
+  document.querySelectorAll(".descricao-kit, .preco-kit")
     .forEach(campo => {
       campo.required = !unidade;
       campo.disabled = unidade;
     });
 });
 
-function adicionarCampoKit(quantidade = "", preco = "") {
+// Adiciona uma opção de kit com descrição livre e preço separado.
+
+function adicionarCampoKit(descricao = "", preco = "") {
   const linha = document.createElement("div");
   linha.className = "opcao-kit";
 
-  const qtd = document.createElement("input");
-  qtd.type = "number";
-  qtd.min = "1";
-  qtd.placeholder = "Quantidade de peças";
-  qtd.value = quantidade;
-  qtd.className = "quantidade-kit";
-  qtd.required = true;
+  const campoDescricao = document.createElement("input");
+  campoDescricao.type = "text";
+  campoDescricao.placeholder = "Ex.: Cartela G — 8 unidades";
+  campoDescricao.value = descricao;
+  campoDescricao.className = "descricao-kit";
+  campoDescricao.required = true;
 
   const valor = document.createElement("input");
   valor.type = "number";
@@ -337,7 +356,7 @@ function adicionarCampoKit(quantidade = "", preco = "") {
   remover.type = "button";
   remover.addEventListener("click", () => linha.remove());
 
-  linha.append(qtd, valor, remover);
+  linha.append(campoDescricao, valor, remover);
 
   document.getElementById("lista-kits").appendChild(linha);
 }
@@ -349,24 +368,20 @@ function obterOpcoesKits() {
   const opcoes = [];
 
   document.querySelectorAll(".opcao-kit").forEach(linha => {
-    const quantidade = Number(
-      linha.querySelector(".quantidade-kit").value
-    );
+    const descricao = linha
+      .querySelector(".descricao-kit")
+      .value.trim();
 
     const preco = Number(
       linha.querySelector(".preco-kit").value
     );
 
-    if (
-      Number.isInteger(quantidade) &&
-      quantidade > 0 &&
-      preco > 0
-    ) {
-      opcoes.push({ quantidade, preco });
+    if (descricao && Number.isFinite(preco) && preco > 0) {
+      opcoes.push({ descricao, preco });
     }
   });
 
-  return opcoes.sort((a, b) => a.quantidade - b.quantidade);
+  return opcoes;
 }
 
 // MODELOS DE KITS
@@ -411,7 +426,10 @@ document.getElementById("modelo-kit")
     lista.replaceChildren();
 
     (modelo.opcoes || []).forEach(opcao => {
-      adicionarCampoKit(opcao.quantidade, opcao.preco);
+      adicionarCampoKit(
+        descricaoOpcaoKit(opcao),
+        opcao.preco
+      );
     });
   });
 
@@ -423,6 +441,15 @@ document.getElementById("btn-salvar-modelo-kit")
     if (!nome || !opcoes.length) {
       mensagemAdmin.textContent =
         "Informe o nome e pelo menos uma opção de kit.";
+      return;
+    }
+
+    if (
+      document.querySelectorAll("#lista-kits .opcao-kit").length !==
+      opcoes.length
+    ) {
+      mensagemAdmin.textContent =
+        "Confira a descrição e o preço de todas as opções.";
       return;
     }
 
@@ -489,7 +516,8 @@ formularioProduto.addEventListener("submit", async event => {
       !opcoesKit.length ||
       document.querySelectorAll(".opcao-kit").length !== opcoesKit.length
     ) {
-      mensagemAdmin.textContent = "Confira as opções de kits.";
+      mensagemAdmin.textContent =
+        "Confira a descrição e o preço de todas as opções de kits.";
       return;
     }
 
@@ -606,7 +634,7 @@ async function listarProdutosAdmin() {
     if (produto.tipo_preco === "kit") {
       detalhes.textContent = "Kits: " +
         (produto.opcoes_kit || []).map(kit =>
-          `${kit.quantidade} peças: ${dinheiro(kit.preco)}`
+          `${descricaoOpcaoKit(kit)}: ${dinheiro(kit.preco)}`
         ).join(" | ");
     } else {
       detalhes.textContent =
@@ -659,7 +687,7 @@ async function listarProdutosAdmin() {
 
     [
       ["unidade", "Preço por unidade"],
-      ["kit", "Preço por quantidade / kits"]
+      ["kit", "Preço por descrição / kits"]
     ].forEach(([valor, texto]) => {
       const opcao = elemento("option", texto);
       opcao.value = valor;
@@ -682,20 +710,18 @@ async function listarProdutosAdmin() {
     const areaKitsEdicao = document.createElement("div");
     const listaKitsEdicao = document.createElement("div");
 
-    function adicionarKitEdicao(quantidade = "", preco = "") {
+    function adicionarKitEdicao(descricao = "", preco = "") {
       const linha = document.createElement("div");
       linha.style.display = "flex";
       linha.style.flexWrap = "wrap";
       linha.style.gap = "6px";
       linha.style.marginBottom = "8px";
 
-      const qtd = document.createElement("input");
-      qtd.type = "number";
-      qtd.min = "1";
-      qtd.step = "1";
-      qtd.placeholder = "Quantidade de peças";
-      qtd.value = quantidade;
-      qtd.className = "quantidade-kit-edicao";
+      const campoDescricao = document.createElement("input");
+      campoDescricao.type = "text";
+      campoDescricao.placeholder = "Ex.: Cartela G — 8 unidades";
+      campoDescricao.value = descricao;
+      campoDescricao.className = "descricao-kit-edicao";
 
       const valor = document.createElement("input");
       valor.type = "number";
@@ -709,12 +735,12 @@ async function listarProdutosAdmin() {
       removerKit.type = "button";
       removerKit.addEventListener("click", () => linha.remove());
 
-      linha.append(qtd, valor, removerKit);
+      linha.append(campoDescricao, valor, removerKit);
       listaKitsEdicao.appendChild(linha);
     }
 
     areaKitsEdicao.append(
-      elemento("span", "Opções de quantidade e preço"),
+      elemento("span", "Descrições e preços das opções"),
       listaKitsEdicao
     );
 
@@ -724,7 +750,12 @@ async function listarProdutosAdmin() {
     areaKitsEdicao.appendChild(adicionarKit);
 
     (Array.isArray(produto.opcoes_kit) ? produto.opcoes_kit : [])
-      .forEach(opcao => adicionarKitEdicao(opcao.quantidade, opcao.preco));
+      .forEach(opcao => {
+        adicionarKitEdicao(
+          descricaoOpcaoKit(opcao),
+          opcao.preco
+        );
+      });
 
     function atualizarCamposEdicao() {
       const ehUnidade = tipoEdicao.value === "unidade";
@@ -803,24 +834,28 @@ async function listarProdutosAdmin() {
         }
       } else {
         novasOpcoesKit = [...listaKitsEdicao.children].map(linha => ({
-          quantidade: Number(linha.querySelector(".quantidade-kit-edicao").value),
-          preco: Number(linha.querySelector(".preco-kit-edicao").value)
+          descricao: linha
+            .querySelector(".descricao-kit-edicao")
+            .value.trim(),
+          preco: Number(
+            linha.querySelector(".preco-kit-edicao").value
+          )
         }));
 
         const opcoesValidas = novasOpcoesKit.every(opcao =>
-          Number.isInteger(opcao.quantidade) &&
-          opcao.quantidade > 0 &&
+          opcao.descricao &&
           Number.isFinite(opcao.preco) &&
           opcao.preco > 0
         );
 
         if (!novasOpcoesKit.length || !opcoesValidas) {
-          alert("Confira as quantidades e os preços de todas as opções de kits.");
+          alert("Confira a descrição e o preço de todas as opções de kits.");
           return;
         }
 
-        novasOpcoesKit.sort((a, b) => a.quantidade - b.quantidade);
-        novoPreco = Math.min(...novasOpcoesKit.map(opcao => opcao.preco));
+        novoPreco = Math.min(
+          ...novasOpcoesKit.map(opcao => opcao.preco)
+        );
       }
 
       if (novoArquivo && !novoArquivo.type.startsWith("image/")) {
@@ -947,6 +982,7 @@ async function listarProdutosAdmin() {
     listaProdutos.appendChild(item);
   });
 }
+
 // FAZER ORÇAMENTO - USO EXCLUSIVO DO PAINEL ADMINISTRATIVO
 
 async function carregarProdutosOrcamento() {
@@ -1017,7 +1053,7 @@ seletorProdutoOrcamento.addEventListener("change", () => {
   opcoes.forEach((kit, indice) => {
     const opcao = elemento(
       "option",
-      `${kit.quantidade} peças — ${dinheiro(kit.preco)}`
+      `${descricaoOpcaoKit(kit)} — ${dinheiro(kit.preco)}`
     );
 
     opcao.value = String(indice);
@@ -1183,7 +1219,7 @@ document.getElementById("orcamento-adicionar-produto")
       }
 
       preco = Number(kit.preco);
-      nome += ` (${kit.quantidade} peças)`;
+      nome += ` (${descricaoOpcaoKit(kit)})`;
     }
 
     if (!Number.isFinite(preco) || preco <= 0) {
