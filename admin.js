@@ -2099,6 +2099,7 @@ async function registrarPedidoOrcamento() {
   }
 }
 
+
 // ==========================================
 // GERENCIAMENTO DE TEMAS DE PRODUTOS
 // ==========================================
@@ -2107,6 +2108,7 @@ const formularioTema = document.getElementById("form-tema");
 const listaTemas = document.getElementById("lista-temas");
 const mensagemTema = document.getElementById("mensagem-tema");
 const seletorProdutosTema = document.getElementById("tema-produtos");
+const pesquisaProdutosTema = document.getElementById("tema-pesquisa-produtos");
 
 let produtosDisponiveisTemas = [];
 let produtosSelecionadosTema = new Set();
@@ -2156,7 +2158,7 @@ async function carregarTemasAdmin() {
     const emoji = elemento("span", tema.imagem || "🎀");
     emoji.style.fontSize = "35px";
 
-    const titulo = elemento("h3", `${tema.nome}`);
+    const titulo = elemento("h3", tema.nome);
 
     const descricao = elemento(
       "p",
@@ -2190,8 +2192,8 @@ async function carregarTemasAdmin() {
     const editar = elemento("button", "Editar tema");
     editar.type = "button";
 
-    editar.addEventListener("click", async () => {
-      await editarTemaAdmin(tema, produtosDoTema);
+    editar.addEventListener("click", () => {
+      editarTemaAdmin(tema, produtosDoTema);
     });
 
     const ativar = elemento(
@@ -2212,12 +2214,12 @@ async function carregarTemasAdmin() {
       if (error) {
         console.error("Erro ao alterar tema:", error);
         alert("Não foi possível alterar o status do tema.");
-      } else {
-        mensagemTema.textContent = "Status do tema atualizado! 🎀";
-        await carregarTemasAdmin();
+        ativar.disabled = false;
+        return;
       }
 
-      ativar.disabled = false;
+      await carregarTemasAdmin();
+      mensagemTema.textContent = "Status do tema atualizado! 🎀";
     });
 
     const excluir = elemento("button", "Excluir tema");
@@ -2252,9 +2254,9 @@ async function carregarTemasAdmin() {
         return;
       }
 
-      mensagemTema.textContent = "Tema excluído com sucesso!";
       limparFormularioTema();
       await carregarTemasAdmin();
+      mensagemTema.textContent = "Tema excluído com sucesso!";
     });
 
     caixa.append(
@@ -2274,6 +2276,8 @@ async function carregarTemasAdmin() {
   mensagemTema.textContent = "";
 }
 
+// CARREGAR PRODUTOS DISPONÍVEIS
+
 async function carregarProdutosParaTemas() {
   const { data, error } = await supabaseClient
     .from("produtos")
@@ -2292,16 +2296,19 @@ async function carregarProdutosParaTemas() {
   mostrarProdutosParaTemas();
 }
 
+// MOSTRAR PRODUTOS COM PESQUISA E CAIXINHAS
+
 function mostrarProdutosParaTemas() {
-  const pesquisa = document
-    .getElementById("tema-pesquisa-produtos")
-    .value.toLowerCase()
+  if (!seletorProdutosTema || !pesquisaProdutosTema) return;
+
+  const pesquisa = pesquisaProdutosTema.value
+    .toLowerCase()
     .trim();
 
   seletorProdutosTema.replaceChildren();
 
   const encontrados = produtosDisponiveisTemas.filter(produto =>
-    produto.nome.toLowerCase().includes(pesquisa)
+    String(produto.nome || "").toLowerCase().includes(pesquisa)
   );
 
   if (!encontrados.length) {
@@ -2312,11 +2319,18 @@ function mostrarProdutosParaTemas() {
   encontrados.forEach(produto => {
     const linha = document.createElement("label");
     linha.className = "item-selecao-produto";
+    linha.style.display = "flex";
+    linha.style.alignItems = "center";
+    linha.style.gap = "8px";
+    linha.style.padding = "8px";
+    linha.style.cursor = "pointer";
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.value = produto.id;
-    checkbox.checked = produtosSelecionadosTema.has(String(produto.id));
+    checkbox.checked = produtosSelecionadosTema.has(
+      String(produto.id)
+    );
 
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) {
@@ -2326,72 +2340,47 @@ function mostrarProdutosParaTemas() {
       }
     });
 
-    linha.append(
-      checkbox,
-      document.createTextNode(
-        ` ${produto.nome}${produto.ativo ? "" : " (inativo)"}`
-      )
-    );
+    const nome = document.createElement("span");
+    nome.textContent =
+      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`;
 
+    linha.append(checkbox, nome);
     seletorProdutosTema.appendChild(linha);
   });
 }
 
-document
-  .getElementById("tema-pesquisa-produtos")
-  .addEventListener("input", mostrarProdutosParaTemas);
-  seletorProdutosTema.replaceChildren();
+pesquisaProdutosTema.addEventListener(
+  "input",
+  mostrarProdutosParaTemas
+);
 
-  const { data, error } = await supabaseClient
-    .from("produtos")
-    .select("id,nome,ativo")
-    .order("nome");
+// EDITAR TEMA
 
-  if (error) {
-    console.error("Erro ao carregar produtos para temas:", error);
-    mensagemTema.textContent =
-      "Não foi possível carregar os produtos cadastrados.";
-    return;
-  }
-
-  produtosDisponiveisTemas = data || [];
-
-  produtosDisponiveisTemas.forEach(produto => {
-    const opcao = elemento(
-      "option",
-      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`
-    );
-
-    opcao.value = produto.id;
-    seletorProdutosTema.appendChild(opcao);
-  });
-}
-
-async function editarTemaAdmin(tema, produtosVinculados) {
+function editarTemaAdmin(tema, produtosVinculados) {
   document.getElementById("tema-id").value = tema.id;
   document.getElementById("tema-nome").value = tema.nome || "";
   document.getElementById("tema-imagem").value = tema.imagem || "";
   document.getElementById("tema-descricao").value = tema.descricao || "";
   document.getElementById("tema-ativo").checked = Boolean(tema.ativo);
 
-  const ids = produtosVinculados.map(
-    item => String(item.produto_id)
+  produtosSelecionadosTema = new Set(
+    produtosVinculados.map(item => String(item.produto_id))
   );
 
-  Array.from(seletorProdutosTema.options).forEach(opcao => {
-    opcao.selected = ids.includes(String(opcao.value));
-  });
+  pesquisaProdutosTema.value = "";
+  mostrarProdutosParaTemas();
 
   document.getElementById("btn-salvar-tema").textContent =
     "Salvar alterações do tema";
 
-  mensagemTema.textContent =
-    `Editando o tema: ${tema.nome}`;
+  mensagemTema.textContent = `Editando o tema: ${tema.nome}`;
 
   document.getElementById("temas-admin").scrollIntoView({
     behavior: "smooth"
   });
 }
+
+// LIMPAR FORMULÁRIO
 
 function limparFormularioTema() {
   formularioTema.reset();
@@ -2399,13 +2388,16 @@ function limparFormularioTema() {
   document.getElementById("tema-id").value = "";
   document.getElementById("tema-ativo").checked = true;
 
-  Array.from(seletorProdutosTema.options).forEach(opcao => {
-    opcao.selected = false;
-  });
+  produtosSelecionadosTema.clear();
+  pesquisaProdutosTema.value = "";
+
+  mostrarProdutosParaTemas();
 
   document.getElementById("btn-salvar-tema").textContent =
     "Salvar tema";
 }
+
+// SALVAR TEMA E PRODUTOS VINCULADOS
 
 formularioTema.addEventListener("submit", async event => {
   event.preventDefault();
@@ -2417,8 +2409,8 @@ formularioTema.addEventListener("submit", async event => {
   const ativo = document.getElementById("tema-ativo").checked;
 
   const produtosSelecionados = Array.from(
-    seletorProdutosTema.selectedOptions
-  ).map(opcao => Number(opcao.value));
+    produtosSelecionadosTema
+  ).map(Number);
 
   if (!nome || !imagem) {
     mensagemTema.textContent =
@@ -2430,7 +2422,6 @@ formularioTema.addEventListener("submit", async event => {
 
   botao.disabled = true;
   botao.textContent = "Salvando...";
-
   mensagemTema.textContent = "Salvando tema...";
 
   try {
@@ -2454,7 +2445,6 @@ formularioTema.addEventListener("submit", async event => {
       if (error) throw error;
 
       temaSalvo = data;
-
     } else {
       const { data, error } = await supabaseClient
         .from("temas")
@@ -2489,12 +2479,10 @@ formularioTema.addEventListener("submit", async event => {
       if (erroVinculos) throw erroVinculos;
     }
 
-    mensagemTema.textContent =
-      "Tema salvo com sucesso! 🎀";
-
     limparFormularioTema();
-
     await carregarTemasAdmin();
+
+    mensagemTema.textContent = "Tema salvo com sucesso! 🎀";
 
   } catch (erro) {
     console.error("Erro ao salvar tema:", erro);
@@ -2510,6 +2498,8 @@ formularioTema.addEventListener("submit", async event => {
     }
   }
 });
+
+// CANCELAR EDIÇÃO
 
 document.getElementById("btn-cancelar-tema")
   .addEventListener("click", () => {
