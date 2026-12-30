@@ -367,3 +367,1109 @@ function obterOpcoesKits() {
 
   return opcoes.sort((a, b) => a.quantidade - b.quantidade);
 }
+
+// MODELOS DE KITS
+
+async function carregarModelosKits() {
+  const { data, error } = await supabaseClient
+    .from("modelos_kits")
+    .select("*")
+    .order("nome");
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  modelosKits = data || [];
+
+  const seletor = document.getElementById("modelo-kit");
+  seletor.replaceChildren();
+
+  const inicial = elemento("option", "Escolher modelo salvo");
+  inicial.value = "";
+
+  seletor.appendChild(inicial);
+
+  modelosKits.forEach(modelo => {
+    const opcao = elemento("option", modelo.nome);
+    opcao.value = modelo.id;
+    seletor.appendChild(opcao);
+  });
+}
+
+// SELECIONAR MODELO SEM ALTERAR A DESCRIÇÃO
+
+document.getElementById("modelo-kit")
+  .addEventListener("change", function() {
+    const modelo = modelosKits.find(
+      item => String(item.id) === this.value
+    );
+
+    if (!modelo) return;
+
+    const lista = document.getElementById("lista-kits");
+    lista.replaceChildren();
+
+    (modelo.opcoes || []).forEach(opcao => {
+      adicionarCampoKit(opcao.quantidade, opcao.preco);
+    });
+  });
+
+// SALVAR MODELO DE KITS
+
+document.getElementById("btn-salvar-modelo-kit")
+  .addEventListener("click", async () => {
+    const nome = document.getElementById("nome-modelo-kit").value.trim();
+    const opcoes = obterOpcoesKits();
+
+    if (!nome || !opcoes.length) {
+      mensagemAdmin.textContent =
+        "Informe o nome e pelo menos uma opção de kit.";
+      return;
+    }
+
+    const { error } = await supabaseClient
+      .from("modelos_kits")
+      .upsert({ nome, opcoes }, { onConflict: "nome" });
+
+    if (error) {
+      mensagemAdmin.textContent =
+        "Não foi possível salvar o modelo.";
+
+      console.error(error);
+      return;
+    }
+
+    mensagemAdmin.textContent = "Modelo salvo com sucesso! 🎀";
+
+    document.getElementById("nome-modelo-kit").value = "";
+
+    await carregarModelosKits();
+  });
+
+// CADASTRAR PRODUTO
+
+formularioProduto.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  mensagemAdmin.textContent = "Salvando produto...";
+
+  const nome = document.getElementById("nome-produto").value.trim();
+  const categoria = document.getElementById("categoria-produto").value.trim();
+  const descricao = document.getElementById("descricao-produto").value.trim();
+  const arquivo = document.getElementById("foto-produto").files[0];
+  const tipo = tipoPreco.value;
+
+  let preco = 0;
+  let opcoesKit = [];
+
+  if (
+    !nome ||
+    !categoria ||
+    !arquivo ||
+    !arquivo.type.startsWith("image/")
+  ) {
+    mensagemAdmin.textContent =
+      "Confira o nome, a categoria e a foto.";
+    return;
+  }
+
+  if (tipo === "unidade") {
+    preco = Number(
+      document.getElementById("preco-produto").value
+    );
+
+    if (!Number.isFinite(preco) || preco <= 0) {
+      mensagemAdmin.textContent = "Informe um preço válido.";
+      return;
+    }
+
+  } else {
+    opcoesKit = obterOpcoesKits();
+
+    if (
+      !opcoesKit.length ||
+      document.querySelectorAll(".opcao-kit").length !== opcoesKit.length
+    ) {
+      mensagemAdmin.textContent = "Confira as opções de kits.";
+      return;
+    }
+
+    preco = Math.min(...opcoesKit.map(item => item.preco));
+  }
+
+  try {
+    const extensao = arquivo.name.split(".").pop()
+      .replace(/[^a-zA-Z0-9]/g, "");
+
+    const nomeArquivo =
+      `${Date.now()}-${crypto.randomUUID()}.${extensao}`;
+
+    const { error: erroFoto } = await supabaseClient.storage
+      .from("fotos-produtos")
+      .upload(nomeArquivo, arquivo);
+
+    if (erroFoto) throw erroFoto;
+
+    const { data: fotoPublica } = supabaseClient.storage
+      .from("fotos-produtos")
+      .getPublicUrl(nomeArquivo);
+
+    const { error } = await supabaseClient
+      .from("produtos")
+      .insert({
+        nome,
+        preco,
+        categoria,
+        descricao,
+        imagem: fotoPublica.publicUrl,
+        ativo: true,
+        tipo_preco: tipo,
+        opcoes_kit: opcoesKit
+      });
+
+    if (error) throw error;
+
+    // Salva a descrição na biblioteca.
+    await salvarDescricaoBiblioteca(descricao);
+
+    mensagemAdmin.textContent =
+      "Produto cadastrado com sucesso! 🎀";
+
+    formularioProduto.reset();
+
+    document.getElementById("lista-kits").replaceChildren();
+    document.getElementById("campo-preco-unidade").hidden = false;
+    document.getElementById("campo-kits").hidden = true;
+
+    document.getElementById("preco-produto").required = true;
+    document.getElementById("preco-produto").disabled = false;
+
+    await listarProdutosAdmin();
+    await carregarSugestoesCategorias();
+    await carregarDescricoesSalvas();
+
+  } catch (erro) {
+    console.error(erro);
+
+    mensagemAdmin.textContent =
+      "Não foi possível cadastrar. Confira as permissões.";
+  }
+});
+
+// LISTAR, EDITAR E EXCLUIR PRODUTOS
+
+async function listarProdutosAdmin() {
+  listaProdutos.textContent = "Carregando produtos...";
+
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    listaProdutos.textContent =
+      "Não foi possível carregar os produtos.";
+
+    console.error(error);
+    return;
+  }
+
+  listaProdutos.replaceChildren();
+
+  if (!data || !data.length) {
+    listaProdutos.textContent =
+      "Ainda não há produtos cadastrados.";
+    return;
+  }
+
+  data.forEach(produto => {
+    const item = document.createElement("div");
+    item.className = "produto";
+
+    const foto = document.createElement("img");
+    foto.src = produto.imagem || "";
+    foto.alt = `Foto de ${produto.nome}`;
+    foto.style.width = "150px";
+    foto.style.height = "150px";
+    foto.style.objectFit = "cover";
+    foto.style.borderRadius = "12px";
+    foto.style.display = "block";
+    foto.style.marginBottom = "12px";
+    foto.onerror = () => foto.remove();
+
+    if (produto.imagem) {
+      item.appendChild(foto);
+    }
+
+    const titulo = elemento("h3", produto.nome);
+    const detalhes = elemento("p");
+
+    if (produto.tipo_preco === "kit") {
+      detalhes.textContent = "Kits: " +
+        (produto.opcoes_kit || []).map(kit =>
+          `${kit.quantidade} peças: ${dinheiro(kit.preco)}`
+        ).join(" | ");
+    } else {
+      detalhes.textContent =
+        `${produto.categoria} — ${dinheiro(produto.preco)} por unidade`;
+    }
+
+    const status = elemento(
+      "p",
+      produto.ativo ? "Ativo" : "Inativo"
+    );
+
+    const editar = elemento("button", "Editar produto");
+    editar.type = "button";
+
+    const areaEdicao = document.createElement("div");
+    areaEdicao.hidden = true;
+    areaEdicao.style.margin = "12px 0";
+    areaEdicao.style.padding = "12px";
+    areaEdicao.style.border = "1px solid #e5c5d8";
+    areaEdicao.style.borderRadius = "10px";
+
+    const campoEdicao = (rotulo, campo) => {
+      const grupo = document.createElement("label");
+      grupo.style.display = "block";
+      grupo.style.marginBottom = "10px";
+      grupo.append(elemento("span", rotulo), campo);
+      campo.style.display = "block";
+      campo.style.width = "100%";
+      campo.style.boxSizing = "border-box";
+      campo.style.marginTop = "4px";
+      return grupo;
+    };
+
+    const nomeEdicao = document.createElement("input");
+    nomeEdicao.type = "text";
+    nomeEdicao.value = produto.nome || "";
+    nomeEdicao.required = true;
+
+    const categoriaEdicao = document.createElement("input");
+    categoriaEdicao.type = "text";
+    categoriaEdicao.value = produto.categoria || "";
+    categoriaEdicao.required = true;
+    categoriaEdicao.setAttribute("list", "categorias-salvas");
+
+    const descricaoEdicao = document.createElement("textarea");
+    descricaoEdicao.value = produto.descricao || "";
+    descricaoEdicao.rows = 5;
+
+    const tipoEdicao = document.createElement("select");
+    [
+      ["unidade", "Preço por unidade"],
+      ["kit", "Preço por quantidade / kits"]
+    ].forEach(([valor, texto]) => {
+      const opcao = elemento("option", texto);
+      opcao.value = valor;
+      tipoEdicao.appendChild(opcao);
+    });
+    tipoEdicao.value = produto.tipo_preco === "kit" ? "kit" : "unidade";
+
+    const precoEdicao = document.createElement("input");
+    precoEdicao.type = "number";
+    precoEdicao.min = "0.01";
+    precoEdicao.step = "0.01";
+    precoEdicao.value = produto.preco || "";
+
+    const areaPrecoEdicao = document.createElement("div");
+    areaPrecoEdicao.appendChild(
+      campoEdicao("Preço por unidade (R$)", precoEdicao)
+    );
+
+    const areaKitsEdicao = document.createElement("div");
+    const listaKitsEdicao = document.createElement("div");
+
+    function adicionarKitEdicao(quantidade = "", preco = "") {
+      const linha = document.createElement("div");
+      linha.style.display = "flex";
+      linha.style.flexWrap = "wrap";
+      linha.style.gap = "6px";
+      linha.style.marginBottom = "8px";
+
+      const qtd = document.createElement("input");
+      qtd.type = "number";
+      qtd.min = "1";
+      qtd.step = "1";
+      qtd.placeholder = "Quantidade de peças";
+      qtd.value = quantidade;
+      qtd.className = "quantidade-kit-edicao";
+
+      const valor = document.createElement("input");
+      valor.type = "number";
+      valor.min = "0.01";
+      valor.step = "0.01";
+      valor.placeholder = "Preço do kit (R$)";
+      valor.value = preco;
+      valor.className = "preco-kit-edicao";
+
+      const removerKit = elemento("button", "Remover");
+      removerKit.type = "button";
+      removerKit.addEventListener("click", () => linha.remove());
+
+      linha.append(qtd, valor, removerKit);
+      listaKitsEdicao.appendChild(linha);
+    }
+
+    areaKitsEdicao.append(
+      elemento("span", "Opções de quantidade e preço"),
+      listaKitsEdicao
+    );
+
+    const adicionarKit = elemento("button", "Adicionar opção de kit");
+    adicionarKit.type = "button";
+    adicionarKit.addEventListener("click", () => adicionarKitEdicao());
+    areaKitsEdicao.appendChild(adicionarKit);
+
+    (Array.isArray(produto.opcoes_kit) ? produto.opcoes_kit : [])
+      .forEach(opcao => adicionarKitEdicao(opcao.quantidade, opcao.preco));
+
+    function atualizarCamposEdicao() {
+      const ehUnidade = tipoEdicao.value === "unidade";
+      areaPrecoEdicao.hidden = !ehUnidade;
+      areaKitsEdicao.hidden = ehUnidade;
+      precoEdicao.required = ehUnidade;
+      precoEdicao.disabled = !ehUnidade;
+
+      listaKitsEdicao.querySelectorAll("input").forEach(campo => {
+        campo.required = !ehUnidade;
+        campo.disabled = ehUnidade;
+      });
+    }
+
+    tipoEdicao.addEventListener("change", atualizarCamposEdicao);
+    atualizarCamposEdicao();
+
+    const fotoEdicao = document.createElement("input");
+    fotoEdicao.type = "file";
+    fotoEdicao.accept = "image/*";
+
+    const avisoFoto = elemento(
+      "small",
+      "Se não escolher outra foto, a foto atual será mantida."
+    );
+
+    const salvarEdicao = elemento("button", "Salvar alterações");
+    salvarEdicao.type = "button";
+
+    const cancelarEdicao = elemento("button", "Cancelar");
+    cancelarEdicao.type = "button";
+    cancelarEdicao.addEventListener("click", () => {
+      areaEdicao.hidden = true;
+      editar.hidden = false;
+    });
+
+    areaEdicao.append(
+      campoEdicao("Nome do produto", nomeEdicao),
+      campoEdicao("Categoria", categoriaEdicao),
+      campoEdicao("Descrição", descricaoEdicao),
+      campoEdicao("Tipo de preço", tipoEdicao),
+      areaPrecoEdicao,
+      areaKitsEdicao,
+      campoEdicao("Trocar foto do produto (opcional)", fotoEdicao),
+      avisoFoto,
+      salvarEdicao,
+      cancelarEdicao
+    );
+
+    editar.addEventListener("click", () => {
+      areaEdicao.hidden = !areaEdicao.hidden;
+      editar.hidden = !areaEdicao.hidden;
+    });
+
+    salvarEdicao.addEventListener("click", async () => {
+      const novoNome = nomeEdicao.value.trim();
+      const novaCategoria = categoriaEdicao.value.trim();
+      const novaDescricao = descricaoEdicao.value.trim();
+      const novoTipo = tipoEdicao.value;
+      const novoArquivo = fotoEdicao.files[0];
+
+      if (!novoNome || !novaCategoria) {
+        alert("Preencha o nome e a categoria do produto.");
+        return;
+      }
+
+      let novoPreco = 0;
+      let novasOpcoesKit = [];
+
+      if (novoTipo === "unidade") {
+        novoPreco = Number(precoEdicao.value);
+
+        if (!Number.isFinite(novoPreco) || novoPreco <= 0) {
+          alert("Informe um preço válido.");
+          return;
+        }
+      } else {
+        novasOpcoesKit = [...listaKitsEdicao.children].map(linha => ({
+          quantidade: Number(linha.querySelector(".quantidade-kit-edicao").value),
+          preco: Number(linha.querySelector(".preco-kit-edicao").value)
+        }));
+
+        const opcoesValidas = novasOpcoesKit.every(opcao =>
+          Number.isInteger(opcao.quantidade) &&
+          opcao.quantidade > 0 &&
+          Number.isFinite(opcao.preco) &&
+          opcao.preco > 0
+        );
+
+        if (!novasOpcoesKit.length || !opcoesValidas) {
+          alert("Confira as quantidades e os preços de todas as opções de kits.");
+          return;
+        }
+
+        novasOpcoesKit.sort((a, b) => a.quantidade - b.quantidade);
+        novoPreco = Math.min(...novasOpcoesKit.map(opcao => opcao.preco));
+      }
+
+      if (novoArquivo && !novoArquivo.type.startsWith("image/")) {
+        alert("Escolha um arquivo de imagem válido.");
+        return;
+      }
+
+      salvarEdicao.disabled = true;
+      salvarEdicao.textContent = "Salvando...";
+
+      try {
+        let novaImagem = produto.imagem || "";
+
+        if (novoArquivo) {
+          const extensao = novoArquivo.name.split(".").pop()
+            .replace(/[^a-zA-Z0-9]/g, "");
+          const nomeArquivo =
+            `${Date.now()}-${crypto.randomUUID()}.${extensao}`;
+
+          const { error: erroFoto } = await supabaseClient.storage
+            .from("fotos-produtos")
+            .upload(nomeArquivo, novoArquivo);
+
+          if (erroFoto) throw erroFoto;
+
+          const { data: fotoPublica } = supabaseClient.storage
+            .from("fotos-produtos")
+            .getPublicUrl(nomeArquivo);
+
+          novaImagem = fotoPublica.publicUrl;
+        }
+
+        const { error } = await supabaseClient
+          .from("produtos")
+          .update({
+            nome: novoNome,
+            categoria: novaCategoria,
+            descricao: novaDescricao,
+            preco: novoPreco,
+            tipo_preco: novoTipo,
+            opcoes_kit: novasOpcoesKit,
+            imagem: novaImagem
+          })
+          .eq("id", produto.id);
+
+        if (error) throw error;
+
+        await salvarDescricaoBiblioteca(novaDescricao);
+        alert("Produto atualizado com sucesso! 🎀");
+        await listarProdutosAdmin();
+        await carregarSugestoesCategorias();
+        await carregarDescricoesSalvas();
+      } catch (erro) {
+        console.error("Erro ao editar produto:", erro);
+        alert("Não foi possível salvar as alterações. Confira a conexão e as permissões.");
+        salvarEdicao.disabled = false;
+        salvarEdicao.textContent = "Salvar alterações";
+      }
+    });
+
+    const ativar = elemento(
+      "button",
+      produto.ativo ? "Desativar produto" : "Ativar produto"
+    );
+
+    ativar.type = "button";
+
+    ativar.addEventListener("click", async () => {
+      const { error } = await supabaseClient
+        .from("produtos")
+        .update({ ativo: !produto.ativo })
+        .eq("id", produto.id);
+
+      if (error) {
+        alert("Não foi possível alterar o status.");
+        console.error(error);
+      } else {
+        await listarProdutosAdmin();
+      }
+    });
+
+    const excluir = elemento("button", "Excluir produto");
+    excluir.type = "button";
+
+    excluir.addEventListener("click", async () => {
+      if (!confirm(`Deseja excluir "${produto.nome}"?`)) return;
+
+      const { error } = await supabaseClient
+        .from("produtos")
+        .delete()
+        .eq("id", produto.id);
+
+      if (error) {
+        alert("Não foi possível excluir.");
+        console.error(error);
+      } else {
+        await listarProdutosAdmin();
+        await carregarSugestoesCategorias();
+        await carregarDescricoesSalvas();
+      }
+    });
+
+    item.append(
+      titulo,
+      detalhes,
+      status,
+      editar,
+      areaEdicao,
+      ativar,
+      excluir
+    );
+
+    listaProdutos.appendChild(item);
+  });
+}
+
+// PAINEL: PEDIDOS, CLIENTES, FINANCEIRO E RELATÓRIOS
+
+async function carregarPainel() {
+  await Promise.all([
+    carregarPedidos(),
+    carregarClientes(),
+    carregarFinanceiro(),
+    carregarVisitas(),
+    carregarCupons()
+  ]);
+}
+
+async function carregarPedidos() {
+  const area = document.getElementById("lista-pedidos");
+  area.textContent = "Carregando pedidos...";
+
+  const { data, error } = await supabaseClient
+    .from("pedidos")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    area.textContent =
+      "Não foi possível carregar os pedidos.";
+
+    console.error(error);
+    return;
+  }
+
+  pedidosCarregados = data || [];
+  area.replaceChildren();
+
+  if (!pedidosCarregados.length) {
+    area.textContent = "Ainda não há pedidos.";
+  }
+
+  pedidosCarregados.forEach(pedido => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+
+    caixa.appendChild(elemento(
+      "h3",
+      `Pedido #${pedido.numero_pedido || pedido.id}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `Cliente: ${pedido.cliente_nome || "Não informado"}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `WhatsApp: ${pedido.cliente_whatsapp || "-"}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `Data: ${dataBR(pedido.criado_em)}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `Tema: ${pedido.tema_festa || "-"}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `Total: ${dinheiro(pedido.valor_total)}`
+    ));
+
+    caixa.appendChild(elemento(
+      "p",
+      `Produtos: ${JSON.stringify(pedido.produtos || [])}`
+    ));
+
+    const seletor = document.createElement("select");
+
+    [
+      ["orcamento", "Orçamento"],
+      ["pedido_feito", "Pedido recebido"],
+      ["em_producao", "Em produção"],
+      ["finalizado", "Finalizado"],
+      ["cancelado", "Cancelado"]
+    ].forEach(([valor, texto]) => {
+      const opcao = elemento("option", texto);
+      opcao.value = valor;
+      seletor.appendChild(opcao);
+    });
+
+    seletor.value = pedido.status || "pedido_feito";
+
+    seletor.addEventListener("change", async () => {
+      const { error } = await supabaseClient
+        .from("pedidos")
+        .update({ status: seletor.value })
+        .eq("id", pedido.id);
+
+      if (error) {
+        alert("Não foi possível atualizar o pedido.");
+        console.error(error);
+        seletor.value = pedido.status;
+        return;
+      }
+
+      pedido.status = seletor.value;
+
+      await carregarPedidos();
+      await atualizarRelatorios();
+    });
+
+    caixa.appendChild(seletor);
+
+    const pdf = elemento("button", "Gerar PDF");
+    pdf.type = "button";
+    pdf.addEventListener("click", () => gerarPDF(pedido));
+
+    const zap = elemento("button", "Enviar pelo WhatsApp");
+    zap.type = "button";
+    zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
+
+    caixa.append(pdf, zap);
+    area.appendChild(caixa);
+  });
+
+  await atualizarDashboard();
+  await atualizarRelatorios();
+}
+
+async function carregarClientes() {
+  const area = document.getElementById("lista-clientes");
+
+  const { data, error } = await supabaseClient
+    .from("clientes")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    area.textContent =
+      "Não foi possível carregar os clientes.";
+
+    console.error(error);
+    return;
+  }
+
+  area.replaceChildren();
+
+  if (!data || !data.length) {
+    area.textContent = "Ainda não há clientes cadastrados.";
+    return;
+  }
+
+  data.forEach(cliente => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+
+    caixa.append(
+      elemento("h3", cliente.nome),
+      elemento("p", `WhatsApp: ${cliente.whatsapp}`),
+      elemento("p", `Cadastro: ${dataBR(cliente.criado_em)}`)
+    );
+
+    const historico = pedidosCarregados.filter(p =>
+      p.cliente_whatsapp === cliente.whatsapp
+    );
+
+    caixa.appendChild(elemento(
+      "p",
+      `Pedidos registrados: ${historico.length}`
+    ));
+
+    const zap = elemento("button", "Conversar no WhatsApp");
+    zap.type = "button";
+
+    zap.addEventListener("click", () => {
+      const numero = String(cliente.whatsapp).replace(/\D/g, "");
+      window.open(`https://wa.me/${numero}`, "_blank");
+    });
+
+    caixa.appendChild(zap);
+    area.appendChild(caixa);
+  });
+}
+
+async function carregarFinanceiro() {
+  const area = document.getElementById("resumo-financeiro");
+  area.replaceChildren();
+
+  const formulario = document.createElement("form");
+
+  formulario.innerHTML = `
+    <h3>Registrar movimentação</h3>
+    <label>Tipo</label>
+    <select id="financeiro-tipo">
+      <option value="entrada">Entrada</option>
+      <option value="saida">Saída / Despesa</option>
+    </select>
+    <label>Descrição</label>
+    <input id="financeiro-descricao" required>
+    <label>Valor (R$)</label>
+    <input id="financeiro-valor" type="number" min="0.01" step="0.01" required>
+    <button type="submit">Salvar movimentação</button>
+  `;
+
+  formulario.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const tipo = formulario.querySelector("#financeiro-tipo").value;
+    const descricao = formulario.querySelector("#financeiro-descricao").value.trim();
+    const valor = Number(formulario.querySelector("#financeiro-valor").value);
+
+    if (!descricao || !Number.isFinite(valor) || valor <= 0) return;
+
+    const { error } = await supabaseClient
+      .from("movimentacoes_financeiras")
+      .insert({ tipo, descricao, valor });
+
+    if (error) {
+      alert("Não foi possível salvar a movimentação.");
+      console.error(error);
+      return;
+    }
+
+    await carregarFinanceiro();
+    await atualizarDashboard();
+  });
+
+  area.appendChild(formulario);
+
+  const { data, error } = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .select("*")
+    .order("data_movimentacao", { ascending: false });
+
+  if (error) {
+    area.appendChild(elemento(
+      "p",
+      "Não foi possível consultar o financeiro."
+    ));
+
+    console.error(error);
+    return;
+  }
+
+  let entradas = 0;
+  let saidas = 0;
+
+  (data || []).forEach(mov => {
+    if (mov.tipo === "entrada") entradas += Number(mov.valor);
+    if (mov.tipo === "saida") saidas += Number(mov.valor);
+  });
+
+  area.append(
+    elemento("h3", `Entradas: ${dinheiro(entradas)}`),
+    elemento("h3", `Despesas: ${dinheiro(saidas)}`),
+    elemento("h2", `Saldo: ${dinheiro(entradas - saidas)}`)
+  );
+
+  (data || []).forEach(mov => {
+    area.appendChild(elemento(
+      "p",
+      `${dataBR(mov.data_movimentacao)} — ${mov.tipo} — ${mov.descricao}: ${dinheiro(mov.valor)}`
+    ));
+  });
+}
+
+async function carregarVisitas() {
+  const area = document.getElementById("resumo-visitas");
+
+  const { data, error } = await supabaseClient
+    .from("visitas_loja")
+    .select("id,pagina,produto_id,visitado_em");
+
+  if (error) {
+    area.textContent =
+      "Não foi possível consultar as visitas.";
+
+    console.error(error);
+    return;
+  }
+
+  const visitas = data || [];
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  const totalHoje = visitas.filter(v =>
+    new Date(v.visitado_em) >= hoje
+  ).length;
+
+  area.replaceChildren(
+    elemento("h3", `Visitas registradas: ${visitas.length}`),
+    elemento("p", `Visitas hoje: ${totalHoje}`),
+    elemento(
+      "p",
+      "Os dados mostram acessos registrados, não a identidade de visitantes anônimos."
+    )
+  );
+}
+
+async function carregarCupons() {
+  const area = document.getElementById("lista-cupons");
+
+  const { data, error } = await supabaseClient
+    .from("cupons")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    area.textContent = "Não foi possível carregar os cupons.";
+    console.error(error);
+    return;
+  }
+
+  area.replaceChildren();
+
+  if (!data || !data.length) {
+    area.textContent = "Nenhum cupom cadastrado.";
+    return;
+  }
+
+  data.forEach(cupom => {
+    area.appendChild(elemento(
+      "p",
+      `${cupom.codigo} — ${cupom.valor_desconto} — ${cupom.ativo ? "Ativo" : "Inativo"}`
+    ));
+  });
+}
+
+// INDICADORES E RELATÓRIOS
+
+async function atualizarDashboard() {
+  const area = document.getElementById("resumo-dashboard");
+
+  const { data, error } = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .select("tipo,valor,data_movimentacao");
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  const movimentacoes = data || [];
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  const semana = inicioSemana();
+  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  const entradas = movimentacoes.filter(m => m.tipo === "entrada");
+
+  const somar = lista => lista.reduce(
+    (soma, item) => soma + Number(item.valor),
+    0
+  );
+
+  const entradasHoje = somar(entradas.filter(m =>
+    new Date(m.data_movimentacao) >= hoje
+  ));
+
+  const entradasSemana = somar(entradas.filter(m =>
+    new Date(m.data_movimentacao) >= semana
+  ));
+
+  const entradasMes = somar(entradas.filter(m =>
+    new Date(m.data_movimentacao) >= mes
+  ));
+
+  const pedidosAbertos = pedidosCarregados.filter(p =>
+    ["pedido_feito", "em_producao"].includes(p.status)
+  ).length;
+
+  area.replaceChildren(
+    elemento("h3", `Pedidos em andamento: ${pedidosAbertos}`),
+    elemento("h3", `Entradas hoje: ${dinheiro(entradasHoje)}`),
+    elemento("h3", `Entradas nesta semana: ${dinheiro(entradasSemana)}`),
+    elemento("h3", `Entradas neste mês: ${dinheiro(entradasMes)}`)
+  );
+}
+
+async function atualizarRelatorios() {
+  const area = document.getElementById("relatorio-vendas");
+  const vendas = pedidosCarregados.filter(pedidoEhVenda);
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  const semana = inicioSemana();
+  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  const contar = lista => lista.length;
+
+  area.replaceChildren(
+    elemento("h3", `Pedidos registrados: ${vendas.length}`),
+    elemento("p", `Pedidos hoje: ${contar(vendas.filter(p => new Date(p.criado_em) >= hoje))}`),
+    elemento("p", `Pedidos nesta semana: ${contar(vendas.filter(p => new Date(p.criado_em) >= semana))}`),
+    elemento("p", `Pedidos neste mês: ${contar(vendas.filter(p => new Date(p.criado_em) >= mes))}`),
+    elemento("p", "Orçamentos e cancelamentos não são contados como vendas.")
+  );
+}
+
+// WHATSAPP E PDF
+
+function enviarPedidoWhatsApp(pedido) {
+  const produtos = Array.isArray(pedido.produtos)
+    ? pedido.produtos.map(item =>
+        `${item.nome || item.produto || "Produto"} - Quantidade: ${item.quantidade || 1}`
+      ).join("\n")
+    : JSON.stringify(pedido.produtos || []);
+
+  const mensagem =
+`Olá, ${pedido.cliente_nome || "cliente"}!
+Sobre seu pedido na Encantando Festa:
+
+Pedido: #${pedido.numero_pedido || pedido.id}
+Tema: ${pedido.tema_festa || "-"}
+Nome da criança: ${pedido.nome_crianca || "-"}
+Idade: ${pedido.idade_crianca || "-"}
+
+Produtos:
+${produtos}
+
+Valor: ${dinheiro(pedido.valor_total)}
+Status: ${pedido.status}`;
+
+  const url =
+    `https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(mensagem)}`;
+
+  window.open(url, "_blank");
+}
+
+function gerarPDF(pedido) {
+  const produtos = Array.isArray(pedido.produtos)
+    ? pedido.produtos.map(item => `
+        <tr>
+          <td>${escaparHTML(item.nome || item.produto || "Produto")}</td>
+          <td>${escaparHTML(item.quantidade || 1)}</td>
+          <td>${escaparHTML(item.preco ?? "")}</td>
+        </tr>
+      `).join("\n")
+    : `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
+
+  const janela = window.open("", "_blank");
+
+  if (!janela) {
+    alert("Permita janelas pop-up para gerar o PDF.");
+    return;
+  }
+
+  janela.document.write(`
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <title>Pedido Encantando Festa</title>
+      <style>
+        body { font-family: Arial; padding: 30px; color: #633d59; }
+        h1 { color: #c76ba8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        td, th { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .total { font-size: 22px; font-weight: bold; margin-top: 25px; }
+      </style>
+    </head>
+    <body>
+      <h1>🎀 Encantando Festa</h1>
+      <h2>Comprovante do pedido #${escaparHTML(pedido.numero_pedido || pedido.id)}</h2>
+      <p><strong>Cliente:</strong> ${escaparHTML(pedido.cliente_nome)}</p>
+      <p><strong>WhatsApp:</strong> ${escaparHTML(pedido.cliente_whatsapp)}</p>
+      <p><strong>Data:</strong> ${dataBR(pedido.criado_em)}</p>
+      <p><strong>Tema:</strong> ${escaparHTML(pedido.tema_festa)}</p>
+      <p><strong>Criança:</strong> ${escaparHTML(pedido.nome_crianca)}</p>
+      <p><strong>Idade:</strong> ${escaparHTML(pedido.idade_crianca)}</p>
+      <table>
+        <thead><tr><th>Produto</th><th>Quantidade</th><th>Preço</th></tr></thead>
+        <tbody>${produtos}</tbody>
+      </table>
+      <p class="total">Total: ${dinheiro(pedido.valor_total)}</p>
+      <p><strong>Status:</strong> ${escaparHTML(pedido.status)}</p>
+      <p><strong>Observações:</strong> ${escaparHTML(pedido.observacoes)}</p>
+      <script>window.onload = () => window.print();<\/script>
+    </body>
+    </html>
+  `);
+
+  janela.document.close();
+}
+
+// NAVEGAÇÃO DO PAINEL
+
+function mostrarSecaoAdmin(id) {
+  const secoes = [
+    "inicio-admin",
+    "produtos-admin",
+    "pedidos-admin",
+    "clientes-admin",
+    "financeiro-admin",
+    "relatorios-admin",
+    "visitas-admin",
+    "cupons-admin"
+  ];
+
+  secoes.forEach(secao => {
+    const elementoSecao = document.getElementById(secao);
+
+    if (elementoSecao) {
+      elementoSecao.hidden = secao !== id;
+    }
+  });
+
+  document.querySelectorAll(".menu a").forEach(link => {
+    link.style.fontWeight =
+      link.getAttribute("href") === `#${id}` ? "bold" : "normal";
+  });
+}
+
+document.querySelectorAll(".menu a").forEach(link => {
+  link.addEventListener("click", event => {
+    event.preventDefault();
+
+    const id = link.getAttribute("href").replace("#", "");
+
+    mostrarSecaoAdmin(id);
+    history.replaceState(null, "", `#${id}`);
+  });
+});
+
+// INICIALIZAÇÃO
+
+adicionarCampoKit();
+
+// Inicializa corretamente os campos de preço e kits.
+tipoPreco.dispatchEvent(new Event("change"));
+
+mostrarSecaoAdmin("inicio-admin");
+
+verificarAdministradora();
