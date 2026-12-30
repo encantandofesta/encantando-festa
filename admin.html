@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -41,6 +42,7 @@
     <nav class="menu">
       <a href="#inicio-admin">Início</a>
       <a href="#produtos-admin">Produtos</a>
+      <a href="#temas-admin">🎨 Temas de produtos</a>
       <a href="#orcamento-admin">🎀 Fazer Orçamento</a>
       <a href="#pedidos-admin">Pedidos</a>
       <a href="#clientes-admin">Clientes</a>
@@ -136,6 +138,91 @@
       <h3>Produtos cadastrados</h3>
       <div id="lista-admin"></div>
     </section>
+
+    <!-- GERENCIAMENTO INDEPENDENTE DE TEMAS -->
+
+    <section class="carrinho" id="temas-admin">
+
+      <h2>🎨 Temas de produtos</h2>
+
+      <p>
+        Cadastre temas para organizar os produtos da sua loja.
+        Cada tema poderá reunir vários produtos.
+      </p>
+
+      <form id="form-tema">
+
+        <input type="hidden" id="tema-id">
+
+        <label for="tema-nome">Nome do tema</label>
+        <input
+          type="text"
+          id="tema-nome"
+          placeholder="Ex.: Jardim Encantado"
+          required
+        >
+
+        <label for="tema-imagem">Emoji do tema</label>
+        <input
+          type="text"
+          id="tema-imagem"
+          placeholder="Ex.: 🌸"
+          required
+        >
+
+        <label for="tema-descricao">Descrição do tema</label>
+        <textarea
+          id="tema-descricao"
+          rows="3"
+          placeholder="Escreva uma descrição para este tema."
+        ></textarea>
+
+        <label for="tema-produtos">
+          Escolha os produtos que pertencem a este tema
+        </label>
+
+        <select
+          id="tema-produtos"
+          multiple
+          size="8"
+        ></select>
+
+        <p>
+          Você pode selecionar vários produtos.
+          Para selecionar mais de um, mantenha a tecla Ctrl pressionada
+          enquanto clica nos produtos.
+        </p>
+
+        <label>
+          <input
+            type="checkbox"
+            id="tema-ativo"
+            checked
+          >
+          Tema ativo na loja
+        </label>
+
+        <button type="submit" id="btn-salvar-tema">
+          Salvar tema
+        </button>
+
+        <button type="button" id="btn-cancelar-tema">
+          Cancelar edição
+        </button>
+
+      </form>
+
+      <div id="mensagem-tema"></div>
+
+      <h3>Temas cadastrados</h3>
+
+      <div id="lista-temas">
+        <p>Os temas cadastrados aparecerão aqui.</p>
+      </div>
+
+    </section>
+
+    <!-- ORÇAMENTOS -->
 
     <section class="carrinho" id="orcamento-admin">
       <h2>🎀 Fazer Orçamento</h2>
