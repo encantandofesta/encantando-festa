@@ -16,8 +16,94 @@ document.addEventListener("DOMContentLoaded", () => {
     campoPesquisa.addEventListener("input", () => {
       termoPesquisa = campoPesquisa.value;
       mostrarProdutos();
+
+// MOSTRAR NO MÁXIMO TRÊS FILEIRAS
+// Na vitrine: somente foto, nome e preço.
+
+function mostrarProdutos() {
+  const vitrine = document.getElementById("lista-produtos");
+
+  if (!vitrine) return;
+
+  let lista = categoriaSelecionada === "Todos"
+    ? produtosAleatorios
+    : produtosAleatorios.filter(
+        p => p.categoria === categoriaSelecionada
+      );
+
+  const busca = normalizarPesquisa(termoPesquisa);
+
+  if (busca) {
+    lista = lista.filter(produto => {
+      const nome = normalizarPesquisa(produto.nome);
+      const descricao = normalizarPesquisa(produto.descricao);
+
+      const kits = opcoesDoKit(produto)
+        .map(opcao => normalizarPesquisa(opcao.descricao))
+        .join(" ");
+
+      return nome.includes(busca) ||
+        descricao.includes(busca) ||
+        kits.includes(busca);
     });
   }
+
+  if (!lista.length) {
+    vitrine.innerHTML =
+      "<p>Nenhum produto encontrado. Tente outra pesquisa. 🎀";
+    return;
+  }
+
+  const quantidadeColunas = contarColunasVitrine();
+  const limiteProdutos = quantidadeColunas * 3;
+
+  lista = lista.slice(0, limiteProdutos);
+
+  vitrine.innerHTML = lista.map(produto => {
+    const preco = precoInicial(produto);
+
+    const textoPreco = produto.tipo_preco === "kit"
+      ? `A partir de ${dinheiroProduto(preco)}`
+      : dinheiroProduto(preco);
+
+    return `
+      <article class="produto">
+
+        <button
+          type="button"
+          data-detalhe="${escaparTexto(produto.id)}"
+          aria-label="Ver detalhes de ${escaparTexto(produto.nome)}"
+          style="
+            border:0;
+            background:none;
+            padding:0;
+            width:100%;
+            cursor:pointer;
+          ">
+
+          <img
+            class="produto-imagem"
+            src="${escaparTexto(produto.imagem || "")}"
+            alt="${escaparTexto(produto.nome)}"
+            style="cursor:pointer">
+          
+          <h3>${escaparTexto(produto.nome)}</h3>
+
+        </button>
+
+        <strong>${textoPreco}</strong>
+
+      </article>
+    `;
+  }).join("");
+
+  vitrine.querySelectorAll("[data-detalhe]").forEach(botao => {
+    botao.addEventListener("click", () => {
+      abrirDetalhesProduto(botao.dataset.detalhe);
+    });
+  });
+}
+
 
   window.addEventListener("resize", mostrarProdutos);
 });
