@@ -2109,6 +2109,7 @@ const mensagemTema = document.getElementById("mensagem-tema");
 const seletorProdutosTema = document.getElementById("tema-produtos");
 
 let produtosDisponiveisTemas = [];
+let produtosSelecionadosTema = new Set();
 
 async function carregarTemasAdmin() {
   if (!formularioTema) return;
