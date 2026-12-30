@@ -177,21 +177,20 @@
           placeholder="Escreva uma descrição para este tema."
         ></textarea>
 
-        <label for="tema-produtos">
-          Escolha os produtos que pertencem a este tema
-        </label>
+        <label for="tema-pesquisa-produtos">
+  🔎 Pesquise e escolha os produtos deste tema
+</label>
 
-        <select
-          id="tema-produtos"
-          multiple
-          size="8"
-        ></select>
+<input
+  type="search"
+  id="tema-pesquisa-produtos"
+  placeholder="Digite o nome do produto..."
+>
 
-        <p>
-          Você pode selecionar vários produtos.
-          Para selecionar mais de um, mantenha a tecla Ctrl pressionada
-          enquanto clica nos produtos.
-        </p>
+<div
+  id="tema-produtos"
+  class="lista-selecao-produtos"
+></div>
 
         <label>
           <input
