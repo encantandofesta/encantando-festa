@@ -2098,3 +2098,355 @@ async function registrarPedidoOrcamento() {
     botaoRegistrarPedido.textContent = "Registrar pedido e pagamento";
   }
 }
+
+// ==========================================
+// GERENCIAMENTO DE TEMAS DE PRODUTOS
+// ==========================================
+
+const formularioTema = document.getElementById("form-tema");
+const listaTemas = document.getElementById("lista-temas");
+const mensagemTema = document.getElementById("mensagem-tema");
+const seletorProdutosTema = document.getElementById("tema-produtos");
+
+let produtosDisponiveisTemas = [];
+
+async function carregarTemasAdmin() {
+  if (!formularioTema) return;
+
+  mensagemTema.textContent = "Carregando temas...";
+
+  await carregarProdutosParaTemas();
+
+  const { data: temas, error } = await supabaseClient
+    .from("temas")
+    .select("*")
+    .order("nome");
+
+  if (error) {
+    console.error("Erro ao carregar temas:", error);
+    mensagemTema.textContent =
+      "Não foi possível carregar os temas. Confira as permissões da tabela.";
+    return;
+  }
+
+  const { data: relacionamentos, error: erroRelacionamentos } =
+    await supabaseClient
+      .from("tema_produtos")
+      .select("tema_id, produto_id");
+
+  if (erroRelacionamentos) {
+    console.error("Erro ao carregar produtos dos temas:", erroRelacionamentos);
+    mensagemTema.textContent =
+      "Não foi possível carregar os produtos vinculados aos temas.";
+    return;
+  }
+
+  listaTemas.replaceChildren();
+
+  if (!temas || !temas.length) {
+    listaTemas.textContent = "Nenhum tema cadastrado ainda.";
+  }
+
+  temas.forEach(tema => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+    caixa.style.marginBottom = "15px";
+
+    const emoji = elemento("span", tema.imagem || "🎀");
+    emoji.style.fontSize = "35px";
+
+    const titulo = elemento("h3", `${tema.nome}`);
+
+    const descricao = elemento(
+      "p",
+      tema.descricao || "Sem descrição cadastrada."
+    );
+
+    const status = elemento(
+      "p",
+      tema.ativo ? "Tema ativo" : "Tema inativo"
+    );
+
+    const produtosDoTema = (relacionamentos || []).filter(
+      rel => String(rel.tema_id) === String(tema.id)
+    );
+
+    const nomesProdutos = produtosDoTema.map(rel => {
+      const produto = produtosDisponiveisTemas.find(
+        item => String(item.id) === String(rel.produto_id)
+      );
+
+      return produto ? produto.nome : `Produto #${rel.produto_id}`;
+    });
+
+    const listaProdutos = elemento(
+      "p",
+      nomesProdutos.length
+        ? `Produtos: ${nomesProdutos.join(", ")}`
+        : "Nenhum produto vinculado."
+    );
+
+    const editar = elemento("button", "Editar tema");
+    editar.type = "button";
+
+    editar.addEventListener("click", async () => {
+      await editarTemaAdmin(tema, produtosDoTema);
+    });
+
+    const ativar = elemento(
+      "button",
+      tema.ativo ? "Desativar tema" : "Ativar tema"
+    );
+
+    ativar.type = "button";
+
+    ativar.addEventListener("click", async () => {
+      ativar.disabled = true;
+
+      const { error } = await supabaseClient
+        .from("temas")
+        .update({ ativo: !tema.ativo })
+        .eq("id", tema.id);
+
+      if (error) {
+        console.error("Erro ao alterar tema:", error);
+        alert("Não foi possível alterar o status do tema.");
+      } else {
+        mensagemTema.textContent = "Status do tema atualizado! 🎀";
+        await carregarTemasAdmin();
+      }
+
+      ativar.disabled = false;
+    });
+
+    const excluir = elemento("button", "Excluir tema");
+    excluir.type = "button";
+
+    excluir.addEventListener("click", async () => {
+      if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
+
+      excluir.disabled = true;
+
+      const { error: erroVinculos } = await supabaseClient
+        .from("tema_produtos")
+        .delete()
+        .eq("tema_id", tema.id);
+
+      if (erroVinculos) {
+        console.error("Erro ao remover vínculos:", erroVinculos);
+        alert("Não foi possível remover os produtos vinculados.");
+        excluir.disabled = false;
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from("temas")
+        .delete()
+        .eq("id", tema.id);
+
+      if (error) {
+        console.error("Erro ao excluir tema:", error);
+        alert("Não foi possível excluir o tema.");
+        excluir.disabled = false;
+        return;
+      }
+
+      mensagemTema.textContent = "Tema excluído com sucesso!";
+      limparFormularioTema();
+      await carregarTemasAdmin();
+    });
+
+    caixa.append(
+      emoji,
+      titulo,
+      descricao,
+      status,
+      listaProdutos,
+      editar,
+      ativar,
+      excluir
+    );
+
+    listaTemas.appendChild(caixa);
+  });
+
+  mensagemTema.textContent = "";
+}
+
+async function carregarProdutosParaTemas() {
+  seletorProdutosTema.replaceChildren();
+
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("id,nome,ativo")
+    .order("nome");
+
+  if (error) {
+    console.error("Erro ao carregar produtos para temas:", error);
+    mensagemTema.textContent =
+      "Não foi possível carregar os produtos cadastrados.";
+    return;
+  }
+
+  produtosDisponiveisTemas = data || [];
+
+  produtosDisponiveisTemas.forEach(produto => {
+    const opcao = elemento(
+      "option",
+      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`
+    );
+
+    opcao.value = produto.id;
+    seletorProdutosTema.appendChild(opcao);
+  });
+}
+
+async function editarTemaAdmin(tema, produtosVinculados) {
+  document.getElementById("tema-id").value = tema.id;
+  document.getElementById("tema-nome").value = tema.nome || "";
+  document.getElementById("tema-imagem").value = tema.imagem || "";
+  document.getElementById("tema-descricao").value = tema.descricao || "";
+  document.getElementById("tema-ativo").checked = Boolean(tema.ativo);
+
+  const ids = produtosVinculados.map(
+    item => String(item.produto_id)
+  );
+
+  Array.from(seletorProdutosTema.options).forEach(opcao => {
+    opcao.selected = ids.includes(String(opcao.value));
+  });
+
+  document.getElementById("btn-salvar-tema").textContent =
+    "Salvar alterações do tema";
+
+  mensagemTema.textContent =
+    `Editando o tema: ${tema.nome}`;
+
+  document.getElementById("temas-admin").scrollIntoView({
+    behavior: "smooth"
+  });
+}
+
+function limparFormularioTema() {
+  formularioTema.reset();
+
+  document.getElementById("tema-id").value = "";
+  document.getElementById("tema-ativo").checked = true;
+
+  Array.from(seletorProdutosTema.options).forEach(opcao => {
+    opcao.selected = false;
+  });
+
+  document.getElementById("btn-salvar-tema").textContent =
+    "Salvar tema";
+}
+
+formularioTema.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const id = document.getElementById("tema-id").value;
+  const nome = document.getElementById("tema-nome").value.trim();
+  const imagem = document.getElementById("tema-imagem").value.trim();
+  const descricao = document.getElementById("tema-descricao").value.trim();
+  const ativo = document.getElementById("tema-ativo").checked;
+
+  const produtosSelecionados = Array.from(
+    seletorProdutosTema.selectedOptions
+  ).map(opcao => Number(opcao.value));
+
+  if (!nome || !imagem) {
+    mensagemTema.textContent =
+      "Informe o nome e o emoji do tema.";
+    return;
+  }
+
+  const botao = document.getElementById("btn-salvar-tema");
+
+  botao.disabled = true;
+  botao.textContent = "Salvando...";
+
+  mensagemTema.textContent = "Salvando tema...";
+
+  try {
+    const dadosTema = {
+      nome,
+      imagem,
+      descricao,
+      ativo
+    };
+
+    let temaSalvo;
+
+    if (id) {
+      const { data, error } = await supabaseClient
+        .from("temas")
+        .update(dadosTema)
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      temaSalvo = data;
+
+    } else {
+      const { data, error } = await supabaseClient
+        .from("temas")
+        .insert(dadosTema)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      temaSalvo = data;
+    }
+
+    if (id) {
+      const { error: erroRemocao } = await supabaseClient
+        .from("tema_produtos")
+        .delete()
+        .eq("tema_id", temaSalvo.id);
+
+      if (erroRemocao) throw erroRemocao;
+    }
+
+    if (produtosSelecionados.length) {
+      const relacionamentos = produtosSelecionados.map(produtoId => ({
+        tema_id: temaSalvo.id,
+        produto_id: produtoId
+      }));
+
+      const { error: erroVinculos } = await supabaseClient
+        .from("tema_produtos")
+        .insert(relacionamentos);
+
+      if (erroVinculos) throw erroVinculos;
+    }
+
+    mensagemTema.textContent =
+      "Tema salvo com sucesso! 🎀";
+
+    limparFormularioTema();
+
+    await carregarTemasAdmin();
+
+  } catch (erro) {
+    console.error("Erro ao salvar tema:", erro);
+
+    mensagemTema.textContent =
+      "Não foi possível salvar o tema. Confira as permissões das tabelas e tente novamente.";
+
+  } finally {
+    botao.disabled = false;
+
+    if (!document.getElementById("tema-id").value) {
+      botao.textContent = "Salvar tema";
+    }
+  }
+});
+
+document.getElementById("btn-cancelar-tema")
+  .addEventListener("click", () => {
+    limparFormularioTema();
+    mensagemTema.textContent = "Edição cancelada.";
+  });
