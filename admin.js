@@ -2275,6 +2275,71 @@ async function carregarTemasAdmin() {
 }
 
 async function carregarProdutosParaTemas() {
+  const { data, error } = await supabaseClient
+    .from("produtos")
+    .select("id,nome,ativo")
+    .order("nome");
+
+  if (error) {
+    console.error("Erro ao carregar produtos para temas:", error);
+    mensagemTema.textContent =
+      "Não foi possível carregar os produtos cadastrados.";
+    return;
+  }
+
+  produtosDisponiveisTemas = data || [];
+
+  mostrarProdutosParaTemas();
+}
+
+function mostrarProdutosParaTemas() {
+  const pesquisa = document
+    .getElementById("tema-pesquisa-produtos")
+    .value.toLowerCase()
+    .trim();
+
+  seletorProdutosTema.replaceChildren();
+
+  const encontrados = produtosDisponiveisTemas.filter(produto =>
+    produto.nome.toLowerCase().includes(pesquisa)
+  );
+
+  if (!encontrados.length) {
+    seletorProdutosTema.textContent = "Nenhum produto encontrado.";
+    return;
+  }
+
+  encontrados.forEach(produto => {
+    const linha = document.createElement("label");
+    linha.className = "item-selecao-produto";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = produto.id;
+    checkbox.checked = produtosSelecionadosTema.has(String(produto.id));
+
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        produtosSelecionadosTema.add(String(produto.id));
+      } else {
+        produtosSelecionadosTema.delete(String(produto.id));
+      }
+    });
+
+    linha.append(
+      checkbox,
+      document.createTextNode(
+        ` ${produto.nome}${produto.ativo ? "" : " (inativo)"}`
+      )
+    );
+
+    seletorProdutosTema.appendChild(linha);
+  });
+}
+
+document
+  .getElementById("tema-pesquisa-produtos")
+  .addEventListener("input", mostrarProdutosParaTemas);
   seletorProdutosTema.replaceChildren();
 
   const { data, error } = await supabaseClient
