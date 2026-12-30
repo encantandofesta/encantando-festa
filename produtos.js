@@ -1,11 +1,15 @@
 
 // ENCANTANDO FESTA
-// Vitrine com produtos aleatórios, kits, descrições, preços e pesquisa
+// Vitrine com produtos aleatórios, kits, descrições, preços, pesquisa e temas
 
 let produtos = [];
 let produtosAleatorios = [];
 let categoriaSelecionada = "Todos";
 let termoPesquisa = "";
+
+let temasLoja = [];
+let temaSelecionadoId = null;
+let produtosDoTemaSelecionado = new Set();
 
 document.addEventListener("DOMContentLoaded", () => {
   carregarProdutos();
@@ -156,10 +160,153 @@ async function carregarProdutos() {
   produtosAleatorios = embaralharProdutos(produtos);
 
   carregarFiltros();
+
+  await carregarTemasLoja();
+
   mostrarProdutos();
 }
 
+// ==========================================
+// CARREGAR TEMAS NA LOJA
+// ==========================================
+
+async function carregarTemasLoja() {
+  const area = document.getElementById("lista-temas-loja");
+
+  if (!area) return;
+
+  area.innerHTML = "<p>Carregando temas...</p>";
+
+  const { data: temas, error: erroTemas } = await supabaseClient
+    .from("temas")
+    .select("id,nome,imagem,descricao,ativo")
+    .eq("ativo", true)
+    .order("nome");
+
+  if (erroTemas) {
+    console.error("Erro ao carregar temas da loja:", erroTemas);
+
+    area.innerHTML =
+      "<p>Não foi possível carregar os temas no momento.</p>";
+
+    return;
+  }
+
+  const { data: relacionamentos, error: erroRelacionamentos } =
+    await supabaseClient
+      .from("tema_produtos")
+      .select("tema_id,produto_id");
+
+  if (erroRelacionamentos) {
+    console.error(
+      "Erro ao carregar produtos vinculados aos temas:",
+      erroRelacionamentos
+    );
+
+    area.innerHTML =
+      "<p>Não foi possível carregar os produtos dos temas.</p>";
+
+    return;
+  }
+
+  const vinculos = relacionamentos || [];
+
+  temasLoja = (temas || []).map(tema => ({
+    ...tema,
+    produtos: vinculos
+      .filter(rel =>
+        String(rel.tema_id) === String(tema.id)
+      )
+      .map(rel => String(rel.produto_id))
+  }));
+
+  mostrarTemasLoja();
+}
+
+// ==========================================
+// MOSTRAR TEMAS NA VITRINE
+// ==========================================
+
+function mostrarTemasLoja() {
+  const area = document.getElementById("lista-temas-loja");
+
+  if (!area) return;
+
+  if (!temasLoja.length) {
+    area.innerHTML =
+      "<p>Nenhum tema disponível no momento. 🎀</p>";
+
+    return;
+  }
+
+  const botaoTodos = `
+    <button
+      type="button"
+      class="tema-loja-btn ${temaSelecionadoId === null ? "ativo" : ""}"
+      data-tema="todos"
+      aria-label="Mostrar todos os produtos">
+
+      <span class="tema-loja-emoji">🛍️</span>
+      <span class="tema-loja-nome">Todos</span>
+
+    </button>
+  `;
+
+  const botoesTemas = temasLoja.map(tema => `
+    <button
+      type="button"
+      class="tema-loja-btn ${
+        String(temaSelecionadoId) === String(tema.id) ? "ativo" : ""
+      }"
+      data-tema="${escaparTexto(tema.id)}"
+      aria-label="Ver produtos do tema ${escaparTexto(tema.nome)}"
+      title="${escaparTexto(tema.descricao || tema.nome)}">
+
+      <span class="tema-loja-emoji">
+        ${escaparTexto(tema.imagem || "🎀")}
+      </span>
+
+      <span class="tema-loja-nome">
+        ${escaparTexto(tema.nome)}
+      </span>
+
+    </button>
+  `).join("");
+
+  area.innerHTML = botaoTodos + botoesTemas;
+
+  area.querySelectorAll("[data-tema]").forEach(botao => {
+    botao.addEventListener("click", () => {
+      const id = botao.dataset.tema;
+
+      if (id === "todos") {
+        temaSelecionadoId = null;
+        produtosDoTemaSelecionado.clear();
+      } else {
+        const tema = temasLoja.find(
+          item => String(item.id) === String(id)
+        );
+
+        if (!tema) return;
+
+        temaSelecionadoId = tema.id;
+        produtosDoTemaSelecionado = new Set(tema.produtos);
+      }
+
+      mostrarTemasLoja();
+      mostrarProdutos();
+
+      document.getElementById("produtos")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    });
+  });
+}
+
+// ==========================================
 // FILTROS DE CATEGORIAS
+// ==========================================
 
 function carregarFiltros() {
   const area = document.getElementById("filtros-categorias");
@@ -190,8 +337,10 @@ function carregarFiltros() {
   });
 }
 
-// MOSTRAR NO MÁXIMO TRÊS FILEIRAS
-// NA VITRINE: SOMENTE FOTO, NOME E PREÇO
+// ==========================================
+// MOSTRAR PRODUTOS NA VITRINE
+// SOMENTE FOTO, NOME E PREÇO
+// ==========================================
 
 function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
@@ -203,6 +352,16 @@ function mostrarProdutos() {
     : produtosAleatorios.filter(
         p => p.categoria === categoriaSelecionada
       );
+
+  // FILTRAR PELO TEMA ESCOLHIDO
+
+  if (temaSelecionadoId !== null) {
+    lista = lista.filter(produto =>
+      produtosDoTemaSelecionado.has(String(produto.id))
+    );
+  }
+
+  // PESQUISA DE PRODUTOS
 
   const busca = normalizarPesquisa(termoPesquisa);
 
@@ -223,13 +382,13 @@ function mostrarProdutos() {
 
   if (!lista.length) {
     vitrine.innerHTML =
-      "<p>Nenhum produto encontrado. Tente outra pesquisa. 🎀</p>";
+      "<p>Nenhum produto encontrado para esta seleção. Tente outro tema ou pesquisa. 🎀</p>";
 
     return;
   }
 
   const quantidadeColunas = contarColunasVitrine();
-  const limiteProdutos = quantidadeColunas * 3;
+  const limiteProdutos = contarColunasVitrine() * 3;
 
   lista = lista.slice(0, limiteProdutos);
 
@@ -278,7 +437,9 @@ function mostrarProdutos() {
   });
 }
 
+// ==========================================
 // ABRIR DETALHES DO PRODUTO
+// ==========================================
 
 function abrirDetalhesProduto(id) {
   const produto = produtos.find(
