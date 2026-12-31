@@ -194,7 +194,7 @@ async function carregarTemasLoja() {
 
   const { data: relacionamentos, error: erroRelacionamentos } =
     await supabaseClient
-      .from("tema_produtos")
+     .from("temas já produzidos")
       .select("tema_id,produto_id");
 
   if (erroRelacionamentos) {
