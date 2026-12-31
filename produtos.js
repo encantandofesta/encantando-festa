@@ -156,7 +156,6 @@ async function carregarProdutos() {
   }
 
   produtos = data || [];
-
   produtosAleatorios = embaralharProdutos(produtos);
 
   carregarFiltros();
@@ -194,9 +193,9 @@ async function carregarTemasLoja() {
 
   const { data: relacionamentos, error: erroRelacionamentos } =
     await supabaseClient
-   .from("tema_produtos")
-.select("tema_id,produto_id");
-  
+      .from("tema_produtos")
+      .select("tema_id,produto_id");
+
   if (erroRelacionamentos) {
     console.error(
       "Erro ao carregar produtos vinculados aos temas:",
@@ -387,10 +386,13 @@ function mostrarProdutos() {
     return;
   }
 
-  const quantidadeColunas = contarColunasVitrine();
-  const limiteProdutos = contarColunasVitrine() * 3;
+  // LIMITE SOMENTE NA OPÇÃO TODOS
+  // CATEGORIAS E TEMAS MOSTRAM TODOS OS PRODUTOS
 
-  lista = lista.slice(0, limiteProdutos);
+  if (categoriaSelecionada === "Todos" && temaSelecionadoId === null) {
+    const limiteProdutos = contarColunasVitrine() * 3;
+    lista = lista.slice(0, limiteProdutos);
+  }
 
   vitrine.innerHTML = lista.map(produto => {
     const preco = precoInicial(produto);
