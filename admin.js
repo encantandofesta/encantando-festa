@@ -2229,11 +2229,11 @@ async function carregarTemasAdmin() {
       if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
 
       excluir.disabled = true;
-
-      const { error: erroVinculos } = await supabaseClient
-        .from("tema_produtos")
-        .delete()
-        .eq("tema_id", tema.id);
+      
+const { data: relacionamentos, error: erroRelacionamentos } =
+  await supabaseClient
+    .from("tema_produtos")
+    .select("tema_id, produto_id");
 
       if (erroVinculos) {
         console.error("Erro ao remover vínculos:", erroVinculos);
