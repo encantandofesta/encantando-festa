@@ -2100,9 +2100,9 @@ async function registrarPedidoOrcamento() {
 }
 
 
-// ==========================================
-// GERENCIAMENTO DE TEMAS DE PRODUTOS
-// ==========================================
+ // ==========================================
+ // GERENCIAMENTO DE TEMAS DE PRODUTOS
+ // ==========================================
 
 const formularioTema = document.getElementById("form-tema");
 const listaTemas = document.getElementById("lista-temas");
@@ -2114,7 +2114,7 @@ let produtosDisponiveisTemas = [];
 let produtosSelecionadosTema = new Set();
 
 async function carregarTemasAdmin() {
-  if (!formularioTema) return;
+  if (!formularioTema || !listaTemas || !mensagemTema) return;
 
   mensagemTema.textContent = "Carregando temas...";
 
@@ -2128,19 +2128,19 @@ async function carregarTemasAdmin() {
   if (error) {
     console.error("Erro ao carregar temas:", error);
     mensagemTema.textContent =
-      "Não foi possível carregar os temas. Confira as permissões da tabela.";
+      "Não foi possível carregar os temas. Confira as permissões da tabela temas.";
     return;
   }
 
   const { data: relacionamentos, error: erroRelacionamentos } =
     await supabaseClient
-   .from("temas já produzidos")
+      .from("tema_produtos")
       .select("tema_id, produto_id");
 
   if (erroRelacionamentos) {
     console.error("Erro ao carregar produtos dos temas:", erroRelacionamentos);
     mensagemTema.textContent =
-      "Não foi possível carregar os produtos vinculados aos temas.";
+      "Não foi possível carregar os produtos vinculados aos temas. Confira as permissões da tabela tema_produtos.";
     return;
   }
 
@@ -2148,6 +2148,8 @@ async function carregarTemasAdmin() {
 
   if (!temas || !temas.length) {
     listaTemas.textContent = "Nenhum tema cadastrado ainda.";
+    mensagemTema.textContent = "";
+    return;
   }
 
   temas.forEach(tema => {
@@ -2229,11 +2231,11 @@ async function carregarTemasAdmin() {
       if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
 
       excluir.disabled = true;
-      
-const { data: relacionamentos, error: erroRelacionamentos } =
-  await supabaseClient
-    .from("tema_produtos")
-    .select("tema_id, produto_id");
+
+      const { error: erroVinculos } = await supabaseClient
+        .from("tema_produtos")
+        .delete()
+        .eq("tema_id", tema.id);
 
       if (erroVinculos) {
         console.error("Erro ao remover vínculos:", erroVinculos);
@@ -2242,13 +2244,13 @@ const { data: relacionamentos, error: erroRelacionamentos } =
         return;
       }
 
-      const { error } = await supabaseClient
+      const { error: erroExclusao } = await supabaseClient
         .from("temas")
         .delete()
         .eq("id", tema.id);
 
-      if (error) {
-        console.error("Erro ao excluir tema:", error);
+      if (erroExclusao) {
+        console.error("Erro ao excluir tema:", erroExclusao);
         alert("Não foi possível excluir o tema.");
         excluir.disabled = false;
         return;
@@ -2349,10 +2351,12 @@ function mostrarProdutosParaTemas() {
   });
 }
 
-pesquisaProdutosTema.addEventListener(
-  "input",
-  mostrarProdutosParaTemas
-);
+if (pesquisaProdutosTema) {
+  pesquisaProdutosTema.addEventListener(
+    "input",
+    mostrarProdutosParaTemas
+  );
+}
 
 // EDITAR TEMA
 
@@ -2445,6 +2449,14 @@ formularioTema.addEventListener("submit", async event => {
       if (error) throw error;
 
       temaSalvo = data;
+
+      const { error: erroRemocao } = await supabaseClient
+        .from("tema_produtos")
+        .delete()
+        .eq("tema_id", temaSalvo.id);
+
+      if (erroRemocao) throw erroRemocao;
+
     } else {
       const { data, error } = await supabaseClient
         .from("temas")
@@ -2455,15 +2467,6 @@ formularioTema.addEventListener("submit", async event => {
       if (error) throw error;
 
       temaSalvo = data;
-    }
-
-    if (id) {
-      const { error: erroRemocao } = await supabaseClient
-        .from("tema_produtos")
-        .delete()
-        .eq("tema_id", temaSalvo.id);
-
-      if (erroRemocao) throw erroRemocao;
     }
 
     if (produtosSelecionados.length) {
