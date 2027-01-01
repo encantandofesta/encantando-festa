@@ -1,3 +1,4 @@
+
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -275,7 +276,6 @@ async function verificarAdministradora() {
   await carregarTemasAdmin();
   await carregarPainel();
 
-  // Inicia o monitoramento depois de carregar os pedidos existentes.
   iniciarMonitoramentoPedidos();
 
   return true;
@@ -305,7 +305,6 @@ document.getElementById("form-login")
 
 document.getElementById("btn-sair")
   .addEventListener("click", async () => {
-    // Encerra a verificação automática ao sair.
     if (monitoramentoPedidos) {
       clearInterval(monitoramentoPedidos);
       monitoramentoPedidos = null;
@@ -1415,61 +1414,97 @@ async function carregarPainel() {
 // NOTIFICAÇÕES DE NOVOS PEDIDOS NA LOJA
 
 function iniciarMonitoramentoPedidos() {
-  // Evita iniciar dois monitoramentos ao mesmo tempo.
   if (monitoramentoPedidos) {
     clearInterval(monitoramentoPedidos);
     monitoramentoPedidos = null;
   }
 
-  // Registra os pedidos que já existiam ao abrir o painel.
+  // Registra os pedidos existentes para não notificar os antigos.
   idsPedidosConhecidos = new Set(
     pedidosCarregados.map(pedido => String(pedido.id))
   );
 
-  // Verifica a chegada de novos pedidos a cada 15 segundos.
+  // Consulta o Supabase a cada 15 segundos.
   monitoramentoPedidos = setInterval(() => {
     verificarNovosPedidos();
   }, 15000);
 
   console.log("Monitoramento de novos pedidos iniciado.");
 }
-// SOM DE NOTIFICAÇÃO DE NOVO PEDIDO
+
+// SOM DE NOTIFICAÇÃO
+
 let audioPedidos = null;
 
-document.addEventListener("click", async function liberarSomPedidos() {
-  try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+function liberarSomPedidos() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
 
-    if (!AudioContextClass) return;
-
-    audioPedidos = new AudioContextClass();
-    await audioPedidos.resume();
-  } catch (erro) {
-    console.warn("Não foi possível liberar o som:", erro);
+  if (!AudioContextClass) {
+    console.warn("Este navegador não oferece suporte ao som.");
+    return;
   }
-}, { once: true });
+
+  try {
+    if (!audioPedidos) {
+      audioPedidos = new AudioContextClass();
+    }
+
+    if (audioPedidos.state === "suspended") {
+      audioPedidos.resume().catch(erro => {
+        console.warn("Não foi possível ativar o som:", erro);
+      });
+    }
+  } catch (erro) {
+    console.warn("Não foi possível preparar o som:", erro);
+  }
+}
+
+// O navegador exige uma interação do usuário para liberar o áudio.
+document.addEventListener("click", liberarSomPedidos, { once: true });
+document.addEventListener("keydown", liberarSomPedidos, { once: true });
 
 function tocarSomNovoPedido() {
-  if (!audioPedidos || audioPedidos.state !== "running") return;
+  if (!audioPedidos) {
+    console.warn("O som ainda não foi liberado pelo navegador.");
+    return;
+  }
 
-  const agora = audioPedidos.currentTime;
-  const oscilador = audioPedidos.createOscillator();
-  const volume = audioPedidos.createGain();
+  if (audioPedidos.state === "suspended") {
+    audioPedidos.resume().catch(erro => {
+      console.warn("Não foi possível ativar o áudio:", erro);
+    });
+    return;
+  }
 
-  oscilador.type = "sine";
-  oscilador.frequency.setValueAtTime(880, agora);
-  oscilador.frequency.setValueAtTime(1174, agora + 0.18);
+  if (audioPedidos.state !== "running") return;
 
-  volume.gain.setValueAtTime(0.001, agora);
-  volume.gain.linearRampToValueAtTime(0.25, agora + 0.03);
-  volume.gain.exponentialRampToValueAtTime(0.001, agora + 0.5);
+  try {
+    const agora = audioPedidos.currentTime;
+    const oscilador = audioPedidos.createOscillator();
+    const volume = audioPedidos.createGain();
 
-  oscilador.connect(volume);
-  volume.connect(audioPedidos.destination);
+    oscilador.type = "sine";
+    oscilador.frequency.setValueAtTime(880, agora);
+    oscilador.frequency.setValueAtTime(1174, agora + 0.18);
 
-  oscilador.start(agora);
-  oscilador.stop(agora + 0.5);
+    volume.gain.setValueAtTime(0.001, agora);
+    volume.gain.linearRampToValueAtTime(0.25, agora + 0.03);
+    volume.gain.exponentialRampToValueAtTime(0.001, agora + 0.5);
+
+    oscilador.connect(volume);
+    volume.connect(audioPedidos.destination);
+
+    oscilador.start(agora);
+    oscilador.stop(agora + 0.5);
+
+  } catch (erro) {
+    console.error("Erro ao tocar som do pedido:", erro);
+  }
 }
+
+// MOSTRAR AVISO NA TELA
+
 function mostrarNotificacaoNovoPedido(pedidos) {
   let aviso = document.getElementById("aviso-novo-pedido");
 
@@ -1517,6 +1552,9 @@ function mostrarNotificacaoNovoPedido(pedidos) {
     fechar
   );
 }
+
+// VERIFICAR SE CHEGOU PEDIDO NOVO
+
 async function verificarNovosPedidos() {
   if (verificacaoEmAndamento || painelAdmin.hidden) return;
 
@@ -1539,10 +1577,14 @@ async function verificarNovosPedidos() {
     (data || []).forEach(pedido => {
       const id = String(pedido.id);
 
-      if (idsPedidosConhecidos.has(id)) return;
+      if (idsPedidosConhecidos.has(id)) {
+        return;
+      }
 
+      // Marca o pedido como conhecido para não repetir o aviso.
       idsPedidosConhecidos.add(id);
 
+      // Orçamentos feitos pelo painel não geram aviso sonoro.
       if (pedido.tema_festa === "Orçamento Encantando Festa") {
         return;
       }
@@ -1550,9 +1592,12 @@ async function verificarNovosPedidos() {
       novosPedidos.push(pedido);
     });
 
-    if (novosPedidos.length) {
+    // Só toca e mostra aviso quando realmente existe pedido novo.
+    if (novosPedidos.length > 0) {
       tocarSomNovoPedido();
+
       mostrarNotificacaoNovoPedido(novosPedidos);
+
       await carregarPainel();
     }
 
@@ -1563,6 +1608,10 @@ async function verificarNovosPedidos() {
     verificacaoEmAndamento = false;
   }
 }
+
+// CARREGAR PEDIDOS
+
+async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
 
   if (!area) {
@@ -1670,6 +1719,7 @@ async function verificarNovosPedidos() {
     caixa.appendChild(seletor);
 
     // EXCLUIR PEDIDO
+
     const excluirPedido = elemento("button", "Excluir pedido");
     excluirPedido.type = "button";
 
