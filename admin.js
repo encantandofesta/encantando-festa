@@ -1560,6 +1560,13 @@ async function verificarNovosPedidos() {
     });
 
     if (novosPedidos.length) {
+  tocarSomNovoPedido();
+
+  mostrarNotificacaoNovoPedido(novosPedidos);
+
+  // Atualiza a lista de pedidos e os indicadores.
+  await carregarPainel();
+}
       mostrarNotificacaoNovoPedido(novosPedidos);
 
       // Atualiza a lista de pedidos e os indicadores.
