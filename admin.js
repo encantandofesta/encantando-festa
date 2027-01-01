@@ -1433,7 +1433,43 @@ function iniciarMonitoramentoPedidos() {
 
   console.log("Monitoramento de novos pedidos iniciado.");
 }
+// SOM DE NOTIFICAÇÃO DE NOVO PEDIDO
+let audioPedidos = null;
 
+document.addEventListener("click", async function liberarSomPedidos() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) return;
+
+    audioPedidos = new AudioContextClass();
+    await audioPedidos.resume();
+  } catch (erro) {
+    console.warn("Não foi possível liberar o som:", erro);
+  }
+}, { once: true });
+
+function tocarSomNovoPedido() {
+  if (!audioPedidos || audioPedidos.state !== "running") return;
+
+  const agora = audioPedidos.currentTime;
+  const oscilador = audioPedidos.createOscillator();
+  const volume = audioPedidos.createGain();
+
+  oscilador.type = "sine";
+  oscilador.frequency.setValueAtTime(880, agora);
+  oscilador.frequency.setValueAtTime(1174, agora + 0.18);
+
+  volume.gain.setValueAtTime(0.001, agora);
+  volume.gain.linearRampToValueAtTime(0.25, agora + 0.03);
+  volume.gain.exponentialRampToValueAtTime(0.001, agora + 0.5);
+
+  oscilador.connect(volume);
+  volume.connect(audioPedidos.destination);
+
+  oscilador.start(agora);
+  oscilador.stop(agora + 0.5);
+}
 function mostrarNotificacaoNovoPedido(pedidos) {
   let aviso = document.getElementById("aviso-novo-pedido");
 
