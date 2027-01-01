@@ -1,4 +1,3 @@
-
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -16,6 +15,7 @@ let produtosOrcamento = [];
 let itensOrcamento = [];
 let idsPedidosConhecidos = new Set();
 let monitoramentoPedidos = null;
+let verificacaoEmAndamento = false;
 
 // FUNÇÕES AUXILIARES
 
@@ -275,6 +275,9 @@ async function verificarAdministradora() {
   await carregarTemasAdmin();
   await carregarPainel();
 
+  // Inicia o monitoramento depois de carregar os pedidos existentes.
+  iniciarMonitoramentoPedidos();
+
   return true;
 }
 
@@ -302,6 +305,18 @@ document.getElementById("form-login")
 
 document.getElementById("btn-sair")
   .addEventListener("click", async () => {
+    // Encerra a verificação automática ao sair.
+    if (monitoramentoPedidos) {
+      clearInterval(monitoramentoPedidos);
+      monitoramentoPedidos = null;
+    }
+
+    verificacaoEmAndamento = false;
+    idsPedidosConhecidos.clear();
+
+    const aviso = document.getElementById("aviso-novo-pedido");
+    if (aviso) aviso.remove();
+
     await supabaseClient.auth.signOut();
 
     painelAdmin.hidden = true;
@@ -1396,23 +1411,27 @@ async function carregarPainel() {
     carregarVisitas()
   ]);
 }
+
 // NOTIFICAÇÕES DE NOVOS PEDIDOS NA LOJA
 
 function iniciarMonitoramentoPedidos() {
+  // Evita iniciar dois monitoramentos ao mesmo tempo.
+  if (monitoramentoPedidos) {
+    clearInterval(monitoramentoPedidos);
+    monitoramentoPedidos = null;
+  }
+
   // Registra os pedidos que já existiam ao abrir o painel.
   idsPedidosConhecidos = new Set(
     pedidosCarregados.map(pedido => String(pedido.id))
   );
 
-  if (monitoramentoPedidos) {
-    clearInterval(monitoramentoPedidos);
-  }
-
   // Verifica a chegada de novos pedidos a cada 15 segundos.
-  monitoramentoPedidos = setInterval(
-    verificarNovosPedidos,
-    15000
-  );
+  monitoramentoPedidos = setInterval(() => {
+    verificarNovosPedidos();
+  }, 15000);
+
+  console.log("Monitoramento de novos pedidos iniciado.");
 }
 
 function mostrarNotificacaoNovoPedido(pedidos) {
@@ -1464,49 +1483,69 @@ function mostrarNotificacaoNovoPedido(pedidos) {
 }
 
 async function verificarNovosPedidos() {
-  const { data, error } = await supabaseClient
-    .from("pedidos")
-    .select("id,numero_pedido,cliente_nome,criado_em,tema_festa")
-    .order("criado_em", { ascending: false })
-    .limit(30);
+  // Evita que uma consulta comece enquanto outra ainda está rodando.
+  if (verificacaoEmAndamento || painelAdmin.hidden) return;
 
-  if (error) {
-    console.error(
-      "Erro ao verificar novos pedidos:",
-      error
-    );
+  verificacaoEmAndamento = true;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("pedidos")
+      .select("id,numero_pedido,cliente_nome,criado_em,tema_festa")
+      .order("criado_em", { ascending: false })
+      .limit(30);
+
+    if (error) {
+      console.error(
+        "Erro ao verificar novos pedidos:",
+        error
+      );
+      return;
+    }
+
+    const novosPedidos = [];
+
+    (data || []).forEach(pedido => {
+      const id = String(pedido.id);
+
+      if (idsPedidosConhecidos.has(id)) {
+        return;
+      }
+
+      // Registra o pedido para não avisar novamente.
+      idsPedidosConhecidos.add(id);
+
+      // Orçamentos criados pelo painel não geram notificação.
+      if (pedido.tema_festa === "Orçamento Encantando Festa") {
+        return;
+      }
+
+      novosPedidos.push(pedido);
+    });
+
+    if (novosPedidos.length) {
+      mostrarNotificacaoNovoPedido(novosPedidos);
+
+      // Atualiza a lista de pedidos e os indicadores.
+      await carregarPainel();
+    }
+
+  } catch (erro) {
+    console.error("Erro inesperado ao verificar pedidos:", erro);
+
+  } finally {
+    verificacaoEmAndamento = false;
+  }
+}
+
+async function carregarPedidos() {
+  const area = document.getElementById("lista-pedidos");
+
+  if (!area) {
+    console.warn("Elemento #lista-pedidos não encontrado.");
     return;
   }
 
-  const novosPedidos = [];
-
-  (data || []).forEach(pedido => {
-    const id = String(pedido.id);
-
-    if (idsPedidosConhecidos.has(id)) {
-      return;
-    }
-
-    // Registra o pedido para não avisar novamente.
-    idsPedidosConhecidos.add(id);
-
-    // Orçamentos criados pelo painel não geram notificação.
-    if (pedido.tema_festa === "Orçamento Encantando Festa") {
-      return;
-    }
-
-    novosPedidos.push(pedido);
-  });
-
-  if (novosPedidos.length) {
-    mostrarNotificacaoNovoPedido(novosPedidos);
-
-    // Atualiza a lista de pedidos e os indicadores.
-    await carregarPainel();
-  }
-}
-async function carregarPedidos() {
-  const area = document.getElementById("lista-pedidos");
   area.textContent = "Carregando pedidos...";
 
   const { data, error } = await supabaseClient
@@ -1601,43 +1640,44 @@ async function carregarPedidos() {
 
       await carregarPedidos();
       await atualizarRelatorios();
+      await atualizarDashboard();
     });
 
     caixa.appendChild(seletor);
 
-// EXCLUIR PEDIDO
-const excluirPedido = elemento("button", "Excluir pedido");
-excluirPedido.type = "button";
+    // EXCLUIR PEDIDO
+    const excluirPedido = elemento("button", "Excluir pedido");
+    excluirPedido.type = "button";
 
-excluirPedido.addEventListener("click", async () => {
-  const confirmar = confirm(
-    `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
-  );
+    excluirPedido.addEventListener("click", async () => {
+      const confirmar = confirm(
+        `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
+      );
 
-  if (!confirmar) return;
+      if (!confirmar) return;
 
-  excluirPedido.disabled = true;
-  excluirPedido.textContent = "Excluindo...";
+      excluirPedido.disabled = true;
+      excluirPedido.textContent = "Excluindo...";
 
-  const { error } = await supabaseClient
-    .from("pedidos")
-    .delete()
-    .eq("id", pedido.id);
+      const { error } = await supabaseClient
+        .from("pedidos")
+        .delete()
+        .eq("id", pedido.id);
 
-  if (error) {
-    console.error("Erro ao excluir pedido:", error);
-    alert("Não foi possível excluir o pedido. Confira as permissões do Supabase.");
-    excluirPedido.disabled = false;
-    excluirPedido.textContent = "Excluir pedido";
-    return;
-  }
+      if (error) {
+        console.error("Erro ao excluir pedido:", error);
+        alert("Não foi possível excluir o pedido. Confira as permissões do Supabase.");
+        excluirPedido.disabled = false;
+        excluirPedido.textContent = "Excluir pedido";
+        return;
+      }
 
-  alert("Pedido excluído com sucesso!");
+      alert("Pedido excluído com sucesso!");
 
-  await carregarPainel();
-});
+      await carregarPainel();
+    });
 
-const pdf = elemento("button", "Gerar PDF");
+    const pdf = elemento("button", "Gerar PDF");
     pdf.type = "button";
     pdf.addEventListener("click", () => gerarPDF(pedido));
 
@@ -1655,6 +1695,8 @@ const pdf = elemento("button", "Gerar PDF");
 
 async function carregarClientes() {
   const area = document.getElementById("lista-clientes");
+
+  if (!area) return;
 
   const { data, error } = await supabaseClient
     .from("clientes")
@@ -1710,6 +1752,9 @@ async function carregarClientes() {
 
 async function carregarFinanceiro() {
   const area = document.getElementById("resumo-financeiro");
+
+  if (!area) return;
+
   area.replaceChildren();
 
   const formulario = document.createElement("form");
@@ -1793,6 +1838,8 @@ async function carregarFinanceiro() {
 async function carregarVisitas() {
   const area = document.getElementById("resumo-visitas");
 
+  if (!area) return;
+
   const { data, error } = await supabaseClient
     .from("visitas_loja")
     .select("id,pagina,produto_id,visitado_em");
@@ -1828,12 +1875,18 @@ async function carregarVisitas() {
 async function atualizarDashboard() {
   const area = document.getElementById("resumo-dashboard");
 
+  if (!area) {
+    console.warn("Elemento #resumo-dashboard não encontrado no admin.html.");
+    return;
+  }
+
   const { data, error } = await supabaseClient
     .from("movimentacoes_financeiras")
     .select("tipo,valor,data_movimentacao");
 
   if (error) {
-    console.error(error);
+    console.error("Erro ao atualizar o resumo:", error);
+    area.textContent = "Não foi possível atualizar o resumo da loja.";
     return;
   }
 
@@ -1877,6 +1930,12 @@ async function atualizarDashboard() {
 
 async function atualizarRelatorios() {
   const area = document.getElementById("relatorio-vendas");
+
+  if (!area) {
+    console.warn("Elemento #relatorio-vendas não encontrado no admin.html.");
+    return;
+  }
+
   const vendas = pedidosCarregados.filter(pedidoEhVenda);
 
   const hoje = new Date();
