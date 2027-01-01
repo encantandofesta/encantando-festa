@@ -14,6 +14,8 @@ let modelosKits = [];
 let pedidosCarregados = [];
 let produtosOrcamento = [];
 let itensOrcamento = [];
+let idsPedidosConhecidos = new Set();
+let monitoramentoPedidos = null;
 
 // FUNÇÕES AUXILIARES
 
