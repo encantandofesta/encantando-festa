@@ -1396,7 +1396,115 @@ async function carregarPainel() {
     carregarVisitas()
   ]);
 }
+// NOTIFICAÇÕES DE NOVOS PEDIDOS NA LOJA
 
+function iniciarMonitoramentoPedidos() {
+  // Registra os pedidos que já existiam ao abrir o painel.
+  idsPedidosConhecidos = new Set(
+    pedidosCarregados.map(pedido => String(pedido.id))
+  );
+
+  if (monitoramentoPedidos) {
+    clearInterval(monitoramentoPedidos);
+  }
+
+  // Verifica a chegada de novos pedidos a cada 15 segundos.
+  monitoramentoPedidos = setInterval(
+    verificarNovosPedidos,
+    15000
+  );
+}
+
+function mostrarNotificacaoNovoPedido(pedidos) {
+  let aviso = document.getElementById("aviso-novo-pedido");
+
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.id = "aviso-novo-pedido";
+
+    aviso.style.background = "#fff0f7";
+    aviso.style.border = "2px solid #c76ba8";
+    aviso.style.borderRadius = "12px";
+    aviso.style.padding = "15px";
+    aviso.style.margin = "15px 0";
+    aviso.style.color = "#633d59";
+
+    document.getElementById("painel-admin").prepend(aviso);
+  }
+
+  const titulo = document.createElement("h3");
+  titulo.textContent = "🔔 Novo pedido recebido!";
+
+  const mensagem = document.createElement("p");
+
+  mensagem.textContent = pedidos.map(pedido =>
+    `Pedido #${pedido.numero_pedido || pedido.id} — ${pedido.cliente_nome || "Cliente"}`
+  ).join(" | ");
+
+  const botao = elemento("button", "Ver pedidos");
+  botao.type = "button";
+
+  botao.addEventListener("click", () => {
+    mostrarSecaoAdmin("pedidos-admin");
+  });
+
+  const fechar = elemento("button", "Fechar aviso");
+  fechar.type = "button";
+
+  fechar.addEventListener("click", () => {
+    aviso.remove();
+  });
+
+  aviso.replaceChildren(
+    titulo,
+    mensagem,
+    botao,
+    fechar
+  );
+}
+
+async function verificarNovosPedidos() {
+  const { data, error } = await supabaseClient
+    .from("pedidos")
+    .select("id,numero_pedido,cliente_nome,criado_em,tema_festa")
+    .order("criado_em", { ascending: false })
+    .limit(30);
+
+  if (error) {
+    console.error(
+      "Erro ao verificar novos pedidos:",
+      error
+    );
+    return;
+  }
+
+  const novosPedidos = [];
+
+  (data || []).forEach(pedido => {
+    const id = String(pedido.id);
+
+    if (idsPedidosConhecidos.has(id)) {
+      return;
+    }
+
+    // Registra o pedido para não avisar novamente.
+    idsPedidosConhecidos.add(id);
+
+    // Orçamentos criados pelo painel não geram notificação.
+    if (pedido.tema_festa === "Orçamento Encantando Festa") {
+      return;
+    }
+
+    novosPedidos.push(pedido);
+  });
+
+  if (novosPedidos.length) {
+    mostrarNotificacaoNovoPedido(novosPedidos);
+
+    // Atualiza a lista de pedidos e os indicadores.
+    await carregarPainel();
+  }
+}
 async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
   area.textContent = "Carregando pedidos...";
