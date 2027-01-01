@@ -1712,8 +1712,6 @@ async function carregarCupons() {
   });
 }
 
-// INDICADORES E RELATÓRIOS
-
 async function atualizarDashboard() {
   const area = document.getElementById("resumo-dashboard");
 
