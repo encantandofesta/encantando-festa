@@ -997,19 +997,129 @@ async function listarProdutosAdmin() {
     listaProdutos.appendChild(item);
   });
 }
-
 // FAZER ORÇAMENTO - USO EXCLUSIVO DO PAINEL ADMINISTRATIVO
 
-async function carregarProdutosOrcamento() {
-  const seletor = document.getElementById("orcamento-produto");
+let temasOrcamento = [];
+let vinculosTemasOrcamento = [];
 
-  if (!seletor) return;
+const seletorProdutoOrcamento =
+  document.getElementById("orcamento-produto");
 
-  seletor.replaceChildren();
+function normalizarPesquisaOrcamento(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
-  const inicial = elemento("option", "Escolher produto cadastrado");
+// CRIAR CAMPO DE PESQUISA
+function criarPesquisaOrcamento() {
+  if (!seletorProdutoOrcamento) return;
+
+  let campo = document.getElementById("orcamento-pesquisa-tema");
+
+  if (campo) return;
+
+  campo = document.createElement("input");
+  campo.type = "search";
+  campo.id = "orcamento-pesquisa-tema";
+  campo.placeholder = "🔎 Pesquise e escolha os produtos deste tema";
+  campo.setAttribute("aria-label", "Pesquisar produtos por nome ou tema");
+
+  campo.style.width = "100%";
+  campo.style.boxSizing = "border-box";
+  campo.style.padding = "12px";
+  campo.style.marginBottom = "10px";
+  campo.style.border = "1px solid #d9c5f0";
+  campo.style.borderRadius = "8px";
+
+  seletorProdutoOrcamento.parentNode.insertBefore(
+    campo,
+    seletorProdutoOrcamento
+  );
+
+  campo.addEventListener("input", mostrarProdutosOrcamento);
+}
+
+// MOSTRAR PRODUTOS CONFORME A PESQUISA
+function mostrarProdutosOrcamento() {
+  if (!seletorProdutoOrcamento) return;
+
+  const campo = document.getElementById("orcamento-pesquisa-tema");
+
+  const pesquisa = normalizarPesquisaOrcamento(
+    campo ? campo.value : ""
+  );
+
+  const produtoSelecionado = seletorProdutoOrcamento.value;
+
+  seletorProdutoOrcamento.replaceChildren();
+
+  const inicial = document.createElement("option");
   inicial.value = "";
-  seletor.appendChild(inicial);
+  inicial.textContent = pesquisa
+    ? "Escolha um produto encontrado"
+    : "Escolher produto cadastrado";
+
+  seletorProdutoOrcamento.appendChild(inicial);
+
+  const produtosFiltrados = produtosOrcamento.filter(produto => {
+    const nomeProduto = normalizarPesquisaOrcamento(produto.nome);
+
+    const produtoCombina = nomeProduto.includes(pesquisa);
+
+    const temasDoProduto = vinculosTemasOrcamento
+      .filter(vinculo =>
+        String(vinculo.produto_id) === String(produto.id)
+      )
+      .map(vinculo =>
+        temasOrcamento.find(
+          tema => String(tema.id) === String(vinculo.tema_id)
+        )
+      )
+      .filter(Boolean);
+
+    const temaCombina = temasDoProduto.some(tema =>
+      normalizarPesquisaOrcamento(tema.nome).includes(pesquisa)
+    );
+
+    return !pesquisa || produtoCombina || temaCombina;
+  });
+
+  produtosFiltrados.forEach(produto => {
+    const opcao = document.createElement("option");
+
+    opcao.textContent =
+      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`;
+
+    opcao.value = produto.id;
+
+    seletorProdutoOrcamento.appendChild(opcao);
+  });
+
+  if (
+    produtosFiltrados.some(
+      produto => String(produto.id) === String(produtoSelecionado)
+    )
+  ) {
+    seletorProdutoOrcamento.value = produtoSelecionado;
+  } else {
+    seletorProdutoOrcamento.value = "";
+
+    const areaKit = document.getElementById("orcamento-area-kit");
+    const seletorKit = document.getElementById("orcamento-kit");
+
+    if (areaKit) areaKit.hidden = true;
+    if (seletorKit) seletorKit.replaceChildren();
+  }
+}
+
+// CARREGAR PRODUTOS E TEMAS DO SUPABASE
+async function carregarProdutosOrcamento() {
+  if (!seletorProdutoOrcamento) return;
+
+  criarPesquisaOrcamento();
 
   const { data, error } = await supabaseClient
     .from("produtos")
@@ -1018,66 +1128,86 @@ async function carregarProdutosOrcamento() {
 
   if (error) {
     console.error("Erro ao carregar produtos para orçamento:", error);
-    seletor.replaceChildren(
-      elemento("option", "Não foi possível carregar os produtos")
-    );
+
+    seletorProdutoOrcamento.replaceChildren();
+
+    const opcao = document.createElement("option");
+    opcao.textContent = "Não foi possível carregar os produtos";
+
+    seletorProdutoOrcamento.appendChild(opcao);
     return;
   }
 
   produtosOrcamento = data || [];
 
-  produtosOrcamento.forEach(produto => {
-    const opcao = elemento(
-      "option",
-      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`
-    );
+  const resultadoTemas = await supabaseClient
+    .from("temas")
+    .select("id, nome");
 
-    opcao.value = produto.id;
-    seletor.appendChild(opcao);
-  });
+  if (resultadoTemas.error) {
+    console.error("Erro ao carregar temas do orçamento:", resultadoTemas.error);
+    temasOrcamento = [];
+  } else {
+    temasOrcamento = resultadoTemas.data || [];
+  }
+
+  const resultadoVinculos = await supabaseClient
+    .from("tema_produtos")
+    .select("tema_id, produto_id");
+
+  if (resultadoVinculos.error) {
+    console.error("Erro ao carregar vínculos dos temas:", resultadoVinculos.error);
+    vinculosTemasOrcamento = [];
+  } else {
+    vinculosTemasOrcamento = resultadoVinculos.data || [];
+  }
+
+  mostrarProdutosOrcamento();
 }
 
-const seletorProdutoOrcamento =
-  document.getElementById("orcamento-produto");
-
-seletorProdutoOrcamento.addEventListener("change", () => {
-  const produto = produtosOrcamento.find(
-    item => String(item.id) === seletorProdutoOrcamento.value
-  );
-
-  const areaKit = document.getElementById("orcamento-area-kit");
-  const seletorKit = document.getElementById("orcamento-kit");
-
-  seletorKit.replaceChildren();
-
-  if (!produto || produto.tipo_preco !== "kit") {
-    areaKit.hidden = true;
-    return;
-  }
-
-  const opcoes = Array.isArray(produto.opcoes_kit)
-    ? produto.opcoes_kit
-    : [];
-
-  if (!opcoes.length) {
-    areaKit.hidden = true;
-    alert("Este produto não possui opções de kit cadastradas.");
-    return;
-  }
-
-  opcoes.forEach((kit, indice) => {
-    const opcao = elemento(
-      "option",
-      `${descricaoOpcaoKit(kit)} — ${dinheiro(kit.preco)}`
+// ESCOLHA DO PRODUTO E OPÇÕES DE KIT
+if (seletorProdutoOrcamento) {
+  seletorProdutoOrcamento.addEventListener("change", () => {
+    const produto = produtosOrcamento.find(
+      item => String(item.id) === seletorProdutoOrcamento.value
     );
 
-    opcao.value = String(indice);
-    seletorKit.appendChild(opcao);
+    const areaKit = document.getElementById("orcamento-area-kit");
+    const seletorKit = document.getElementById("orcamento-kit");
+
+    if (!areaKit || !seletorKit) return;
+
+    seletorKit.replaceChildren();
+
+    if (!produto || produto.tipo_preco !== "kit") {
+      areaKit.hidden = true;
+      return;
+    }
+
+    const opcoes = Array.isArray(produto.opcoes_kit)
+      ? produto.opcoes_kit
+      : [];
+
+    if (!opcoes.length) {
+      areaKit.hidden = true;
+      alert("Este produto não possui opções de kit cadastradas.");
+      return;
+    }
+
+    opcoes.forEach((kit, indice) => {
+      const opcao = document.createElement("option");
+
+      opcao.textContent =
+        `${descricaoOpcaoKit(kit)} — ${dinheiro(kit.preco)}`;
+
+      opcao.value = String(indice);
+
+      seletorKit.appendChild(opcao);
+    });
+
+    areaKit.hidden = false;
   });
-
-  areaKit.hidden = false;
-});
-
+}
 function atualizarOrcamento() {
   const lista = document.getElementById("orcamento-lista-itens");
   const resumo = document.getElementById("orcamento-resumo");
