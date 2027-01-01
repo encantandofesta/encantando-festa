@@ -1683,35 +1683,6 @@ async function carregarVisitas() {
   );
 }
 
-async function carregarCupons() {
-  const area = document.getElementById("lista-cupons");
-
-  const { data, error } = await supabaseClient
-    .from("cupons")
-    .select("*")
-    .order("criado_em", { ascending: false });
-
-  if (error) {
-    area.textContent = "Não foi possível carregar os cupons.";
-    console.error(error);
-    return;
-  }
-
-  area.replaceChildren();
-
-  if (!data || !data.length) {
-    area.textContent = "Nenhum cupom cadastrado.";
-    return;
-  }
-
-  data.forEach(cupom => {
-    area.appendChild(elemento(
-      "p",
-      `${cupom.codigo} — ${cupom.valor_desconto} — ${cupom.ativo ? "Ativo" : "Inativo"}`
-    ));
-  });
-}
-
 async function atualizarDashboard() {
   const area = document.getElementById("resumo-dashboard");
 
