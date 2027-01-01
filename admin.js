@@ -1495,7 +1495,39 @@ async function carregarPedidos() {
 
     caixa.appendChild(seletor);
 
-    const pdf = elemento("button", "Gerar PDF");
+// EXCLUIR PEDIDO
+const excluirPedido = elemento("button", "Excluir pedido");
+excluirPedido.type = "button";
+
+excluirPedido.addEventListener("click", async () => {
+  const confirmar = confirm(
+    `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
+  );
+
+  if (!confirmar) return;
+
+  excluirPedido.disabled = true;
+  excluirPedido.textContent = "Excluindo...";
+
+  const { error } = await supabaseClient
+    .from("pedidos")
+    .delete()
+    .eq("id", pedido.id);
+
+  if (error) {
+    console.error("Erro ao excluir pedido:", error);
+    alert("Não foi possível excluir o pedido. Confira as permissões do Supabase.");
+    excluirPedido.disabled = false;
+    excluirPedido.textContent = "Excluir pedido";
+    return;
+  }
+
+  alert("Pedido excluído com sucesso!");
+
+  await carregarPainel();
+});
+
+const pdf = elemento("button", "Gerar PDF");
     pdf.type = "button";
     pdf.addEventListener("click", () => gerarPDF(pedido));
 
@@ -1503,7 +1535,7 @@ async function carregarPedidos() {
     zap.type = "button";
     zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
 
-    caixa.append(pdf, zap);
+    caixa.append(excluirPedido, pdf, zap);
     area.appendChild(caixa);
   });
 
