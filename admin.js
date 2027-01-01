@@ -1393,8 +1393,7 @@ async function carregarPainel() {
     carregarPedidos(),
     carregarClientes(),
     carregarFinanceiro(),
-    carregarVisitas(),
-    carregarCupons()
+    carregarVisitas()
   ]);
 }
 
