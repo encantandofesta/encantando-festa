@@ -1842,7 +1842,6 @@ function gerarPDF(pedido) {
 
 // NAVEGAÇÃO DO PAINEL
 
-function mostrarSecaoAdmin(id) {
 const secoes = [
   "inicio-admin",
   "produtos-admin",
@@ -1852,8 +1851,7 @@ const secoes = [
   "clientes-admin",
   "financeiro-admin",
   "relatorios-admin",
-  "visitas-admin",
-  "cupons-admin"
+  "visitas-admin"
 ];
   secoes.forEach(secao => {
     const elementoSecao = document.getElementById(secao);
