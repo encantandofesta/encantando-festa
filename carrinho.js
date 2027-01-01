@@ -165,6 +165,29 @@ function fecharCarrinho() {
   if (secao) secao.hidden = true;
 }
 
+// CONTINUAR COMPRANDO
+function continuarComprando() {
+  fecharCarrinho();
+
+  const vitrine = document.querySelector(
+    "#produtos, #vitrine, .vitrine"
+  );
+
+  if (vitrine) {
+    vitrine.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  } else {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }
+
+  // Os produtos permanecem guardados no carrinho.
+}
+
 // REMOVER PRODUTO
 function removerCarrinho(chave) {
   carrinho = carrinho.filter(item => item.chave !== chave);
@@ -511,6 +534,18 @@ document.addEventListener("DOMContentLoaded", () => {
       evento.preventDefault();
       abrirCarrinho();
     });
+  }
+
+  // BOTÃO CONTINUAR COMPRANDO
+  const botaoContinuar = document.getElementById("botao-continuar");
+
+  if (botaoContinuar) {
+    botaoContinuar.textContent = "Continuar comprando";
+
+    botaoContinuar.onclick = evento => {
+      evento.preventDefault();
+      continuarComprando();
+    };
   }
 
   atualizarCarrinho();
