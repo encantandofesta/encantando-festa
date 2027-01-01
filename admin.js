@@ -1517,7 +1517,7 @@ function mostrarNotificacaoNovoPedido(pedidos) {
     fechar
   );
 }
-
+tocarSomNovoPedido();
 async function verificarNovosPedidos() {
   // Evita que uma consulta comece enquanto outra ainda está rodando.
   if (verificacaoEmAndamento || painelAdmin.hidden) return;
