@@ -1517,9 +1517,7 @@ function mostrarNotificacaoNovoPedido(pedidos) {
     fechar
   );
 }
-tocarSomNovoPedido();
 async function verificarNovosPedidos() {
-  // Evita que uma consulta comece enquanto outra ainda está rodando.
   if (verificacaoEmAndamento || painelAdmin.hidden) return;
 
   verificacaoEmAndamento = true;
@@ -1532,10 +1530,7 @@ async function verificarNovosPedidos() {
       .limit(30);
 
     if (error) {
-      console.error(
-        "Erro ao verificar novos pedidos:",
-        error
-      );
+      console.error("Erro ao verificar novos pedidos:", error);
       return;
     }
 
@@ -1544,14 +1539,10 @@ async function verificarNovosPedidos() {
     (data || []).forEach(pedido => {
       const id = String(pedido.id);
 
-      if (idsPedidosConhecidos.has(id)) {
-        return;
-      }
+      if (idsPedidosConhecidos.has(id)) return;
 
-      // Registra o pedido para não avisar novamente.
       idsPedidosConhecidos.add(id);
 
-      // Orçamentos criados pelo painel não geram notificação.
       if (pedido.tema_festa === "Orçamento Encantando Festa") {
         return;
       }
@@ -1560,16 +1551,8 @@ async function verificarNovosPedidos() {
     });
 
     if (novosPedidos.length) {
-  tocarSomNovoPedido();
-
-  mostrarNotificacaoNovoPedido(novosPedidos);
-
-  // Atualiza a lista de pedidos e os indicadores.
-  await carregarPainel();
-}
+      tocarSomNovoPedido();
       mostrarNotificacaoNovoPedido(novosPedidos);
-
-      // Atualiza a lista de pedidos e os indicadores.
       await carregarPainel();
     }
 
@@ -1580,8 +1563,6 @@ async function verificarNovosPedidos() {
     verificacaoEmAndamento = false;
   }
 }
-
-async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
 
   if (!area) {
