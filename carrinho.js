@@ -490,8 +490,6 @@ async function finalizarPedido() {
     });
 
     mensagem += `\n*Total:* ${formatarDinheiro(total)}`;
-    mensagem += `\n*Nome:* ${nome}`;
-    mensagem += `\n*WhatsApp:* ${whatsapp}`;
 
     if (nomeCrianca) mensagem += `\n*Aniversariante:* ${nomeCrianca}`;
     if (idade) mensagem += `\n*Idade:* ${idade} anos`;
