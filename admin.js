@@ -2136,76 +2136,7 @@ async function carregarPedidos() {
   await atualizarDashboard();
   await atualizarRelatorios();
 }
-      await atualizarDashboard();
-    });
-
-    caixa.appendChild(seletor);
-
-    // EXCLUIR PEDIDO
-
-    const excluirPedido = elemento("button", "Excluir pedido");
-    excluirPedido.type = "button";
-
-    excluirPedido.addEventListener("click", async () => {
-      const confirmar = confirm(
-        `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
-      );
-
-      if (!confirmar) return;
-
-      excluirPedido.disabled = true;
-      excluirPedido.textContent = "Excluindo...";
-
-      const { error } = await supabaseClient
-        .from("pedidos")
-        .delete()
-        .eq("id", pedido.id);
-
-      if (error) {
-        console.error("Erro ao excluir pedido:", error);
-        alert("Não foi possível excluir o pedido.");
-        excluirPedido.disabled = false;
-        excluirPedido.textContent = "Excluir pedido";
-        return;
-      }
-
-      alert("Pedido excluído com sucesso!");
-
-      await carregarPainel();
-    });
-
-    // GERAR PDF
-
-    const pdf = elemento("button", "Gerar PDF");
-    pdf.type = "button";
-
-    pdf.addEventListener("click", () => gerarPDF(pedido));
-
-    // ENVIAR PELO WHATSAPP
-
-    const zap = elemento("button", "Enviar pelo WhatsApp");
-    zap.type = "button";
-
-    zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
-
-    caixa.append(
-      excluirPedido,
-      pdf,
-      zap
-    );
-
-    area.appendChild(caixa);
-  });
-
-  await atualizarDashboard();
-  await atualizarRelatorios();
-}
-
 async function carregarClientes() {
-  const area = document.getElementById("lista-clientes");
-
-  if (!area) return;
-
   const { data, error } = await supabaseClient
     .from("clientes")
     .select("*")
