@@ -1688,25 +1688,12 @@ seletorStatus.addEventListener("change", async () => {
   aviso.textContent = "Salvando status...";
 
   try {
- // Primeiro, excluir os lançamentos financeiros do pedido
-const { error: erroFinanceiro } = await supabaseClient
-  .from("movimentacoes_financeiras")
-  .delete()
-  .eq("pedido_id", pedido.id);
+    const { error } = await supabaseClient
+      .from("pedidos")
+      .update({ status: novoStatus })
+      .eq("id", pedido.id);
 
-if (erroFinanceiro) {
-  console.error("Erro ao excluir financeiro:", erroFinanceiro);
-  alert("Não foi possível excluir os lançamentos financeiros do pedido.");
-  botaoExcluir.disabled = false;
-  botaoExcluir.textContent = "Excluir pedido";
-  return;
-}
-
-// Depois, excluir o pedido
-const { error } = await supabaseClient
-  .from("pedidos")
-  .delete()
-  .eq("id", pedido.id);
+    if (error) throw error;
 
 if (error) {
   console.error("Erro ao excluir pedido:", error);
