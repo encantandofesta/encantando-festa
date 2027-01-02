@@ -1976,7 +1976,6 @@ botaoExcluir.addEventListener("click", async () => {
   const confirmar = confirm(
     `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
   );
-
   if (!confirmar) return;
 
   botaoExcluir.disabled = true;
@@ -1986,7 +1985,7 @@ botaoExcluir.addEventListener("click", async () => {
     .from("movimentacoes_financeiras")
     .delete()
     .eq("pedido_id", pedido.id);
-
+  
   if (erroFinanceiro) {
     console.error("Erro ao excluir financeiro:", erroFinanceiro);
     alert("Não foi possível excluir os lançamentos financeiros.");
