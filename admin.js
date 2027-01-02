@@ -1687,7 +1687,7 @@ seletorStatus.addEventListener("change", async () => {
   seletorStatus.disabled = true;
   aviso.textContent = "Salvando status...";
 
-  try {
+try {
     const { error } = await supabaseClient
       .from("pedidos")
       .update({ status: novoStatus })
@@ -1695,13 +1695,21 @@ seletorStatus.addEventListener("change", async () => {
 
     if (error) throw error;
 
-if (error) {
-  console.error("Erro ao excluir pedido:", error);
-  alert("Não foi possível excluir o pedido.");
-  botaoExcluir.disabled = false;
-  botaoExcluir.textContent = "Excluir pedido";
-  return;
-}
+    pedido.status = novoStatus;
+    aviso.textContent = "✓ Status salvo automaticamente";
+    aviso.style.color = "#287a45";
+
+    await atualizarRelatorios();
+
+  } catch (erro) {
+    console.error("Erro ao salvar status:", erro);
+    seletorStatus.value = statusAnterior || "pedido_feito";
+    aviso.textContent = "Erro ao salvar status.";
+    aviso.style.color = "#b42318";
+
+  } finally {
+    seletorStatus.disabled = false;
+  }
       .update({ status: novoStatus })
       .eq("id", pedido.id);
 
