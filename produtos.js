@@ -1,6 +1,9 @@
 
+// ======================================================
 // ENCANTANDO FESTA
-// Vitrine com produtos aleatórios, kits, descrições, preços, pesquisa e temas
+// Vitrine com produtos aleatórios, kits, descrições,
+// preços, pesquisa, categorias e temas já produzidos
+// ======================================================
 
 let produtos = [];
 let produtosAleatorios = [];
@@ -25,6 +28,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   window.addEventListener("resize", mostrarProdutos);
 });
+
+// ======================================================
+// FUNÇÕES AUXILIARES
+// ======================================================
 
 function escaparTexto(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
@@ -51,7 +58,9 @@ function normalizarPesquisa(valor) {
     .trim();
 }
 
-// SORTEAR PRODUTOS ALEATORIAMENTE
+// ======================================================
+// EMBARALHAR LISTAS ALEATORIAMENTE
+// ======================================================
 
 function embaralharProdutos(lista) {
   const resultado = [...lista];
@@ -68,7 +77,9 @@ function embaralharProdutos(lista) {
   return resultado;
 }
 
+// ======================================================
 // DESCOBRIR QUANTAS COLUNAS A VITRINE POSSUI
+// ======================================================
 
 function contarColunasVitrine() {
   const vitrine = document.getElementById("lista-produtos");
@@ -87,7 +98,9 @@ function contarColunasVitrine() {
   return window.innerWidth <= 650 ? 2 : 3;
 }
 
+// ======================================================
 // COMPATIBILIDADE COM KITS ANTIGOS E NOVOS
+// ======================================================
 
 function descricaoOpcaoKit(opcao) {
   if (opcao?.descricao) {
@@ -129,7 +142,9 @@ function precoInicial(produto) {
   return Number(produto.preco || 0);
 }
 
+// ======================================================
 // CARREGAR PRODUTOS
+// ======================================================
 
 async function carregarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
@@ -165,9 +180,9 @@ async function carregarProdutos() {
   mostrarProdutos();
 }
 
-// ==========================================
-// CARREGAR TEMAS NA LOJA
-// ==========================================
+// ======================================================
+// CARREGAR TEMAS JÁ PRODUZIDOS NA LOJA
+// ======================================================
 
 async function carregarTemasLoja() {
   const area = document.getElementById("lista-temas-loja");
@@ -176,11 +191,11 @@ async function carregarTemasLoja() {
 
   area.innerHTML = "<p>Carregando temas...</p>";
 
+  // BUSCAR TEMAS ATIVOS
   const { data: temas, error: erroTemas } = await supabaseClient
     .from("temas")
     .select("id,nome,imagem,descricao,ativo")
-    .eq("ativo", true)
-    .order("nome");
+    .eq("ativo", true);
 
   if (erroTemas) {
     console.error("Erro ao carregar temas da loja:", erroTemas);
@@ -191,14 +206,15 @@ async function carregarTemasLoja() {
     return;
   }
 
+  // BUSCAR OS VÍNCULOS NA MESMA TABELA UTILIZADA PELO ADMIN
   const { data: relacionamentos, error: erroRelacionamentos } =
     await supabaseClient
-      .from("tema_produtos")
+      .from("Temas Já Produzidos")
       .select("tema_id,produto_id");
 
   if (erroRelacionamentos) {
     console.error(
-      "Erro ao carregar produtos vinculados aos temas:",
+      "Erro ao carregar os vínculos dos temas já produzidos:",
       erroRelacionamentos
     );
 
@@ -210,8 +226,10 @@ async function carregarTemasLoja() {
 
   const vinculos = relacionamentos || [];
 
+  // ASSOCIAR CADA TEMA AOS SEUS PRODUTOS
   temasLoja = (temas || []).map(tema => ({
     ...tema,
+
     produtos: vinculos
       .filter(rel =>
         String(rel.tema_id) === String(tema.id)
@@ -219,12 +237,15 @@ async function carregarTemasLoja() {
       .map(rel => String(rel.produto_id))
   }));
 
+  // SORTEAR A ORDEM DOS TEMAS
+  temasLoja = embaralharProdutos(temasLoja);
+
   mostrarTemasLoja();
 }
 
-// ==========================================
-// MOSTRAR TEMAS NA VITRINE
-// ==========================================
+// ======================================================
+// MOSTRAR TEMAS EM 3 FILEIRAS
+// ======================================================
 
 function mostrarTemasLoja() {
   const area = document.getElementById("lista-temas-loja");
@@ -237,6 +258,18 @@ function mostrarTemasLoja() {
 
     return;
   }
+
+  // ORGANIZAÇÃO EM 3 FILEIRAS COM ROLAGEM LATERAL
+  area.style.display = "grid";
+  area.style.gridAutoFlow = "column";
+  area.style.gridTemplateRows = "repeat(3, auto)";
+  area.style.gridAutoColumns = "minmax(100px, 1fr)";
+  area.style.overflowX = "auto";
+  area.style.overflowY = "hidden";
+  area.style.gap = "12px";
+  area.style.alignItems = "start";
+  area.style.justifyItems = "center";
+  area.style.paddingBottom = "10px";
 
   const botaoTodos = `
     <button
@@ -274,6 +307,7 @@ function mostrarTemasLoja() {
 
   area.innerHTML = botaoTodos + botoesTemas;
 
+  // CLIQUE NOS TEMAS
   area.querySelectorAll("[data-tema]").forEach(botao => {
     botao.addEventListener("click", () => {
       const id = botao.dataset.tema;
@@ -303,9 +337,9 @@ function mostrarTemasLoja() {
   });
 }
 
-// ==========================================
+// ======================================================
 // FILTROS DE CATEGORIAS
-// ==========================================
+// ======================================================
 
 function carregarFiltros() {
   const area = document.getElementById("filtros-categorias");
@@ -322,7 +356,9 @@ function carregarFiltros() {
       class="filtro-btn ${categoria === categoriaSelecionada ? "ativo" : ""}"
       data-categoria="${escaparTexto(categoria)}"
       type="button">
+
       ${escaparTexto(categoria)}
+
     </button>
   `).join("");
 
@@ -336,10 +372,10 @@ function carregarFiltros() {
   });
 }
 
-// ==========================================
+// ======================================================
 // MOSTRAR PRODUTOS NA VITRINE
 // SOMENTE FOTO, NOME E PREÇO
-// ==========================================
+// ======================================================
 
 function mostrarProdutos() {
   const vitrine = document.getElementById("lista-produtos");
@@ -353,7 +389,6 @@ function mostrarProdutos() {
       );
 
   // FILTRAR PELO TEMA ESCOLHIDO
-
   if (temaSelecionadoId !== null) {
     lista = lista.filter(produto =>
       produtosDoTemaSelecionado.has(String(produto.id))
@@ -361,7 +396,6 @@ function mostrarProdutos() {
   }
 
   // PESQUISA DE PRODUTOS
-
   const busca = normalizarPesquisa(termoPesquisa);
 
   if (busca) {
@@ -386,7 +420,7 @@ function mostrarProdutos() {
     return;
   }
 
-  // LIMITE SOMENTE NA OPÇÃO TODOS
+  // LIMITE SOMENTE NA VITRINE INICIAL
   // CATEGORIAS E TEMAS MOSTRAM TODOS OS PRODUTOS
 
   if (categoriaSelecionada === "Todos" && temaSelecionadoId === null) {
@@ -439,9 +473,9 @@ function mostrarProdutos() {
   });
 }
 
-// ==========================================
+// ======================================================
 // ABRIR DETALHES DO PRODUTO
-// ==========================================
+// ======================================================
 
 function abrirDetalhesProduto(id) {
   const produto = produtos.find(
@@ -491,6 +525,7 @@ function abrirDetalhesProduto(id) {
             border-radius:10px;
             cursor:pointer;
           ">
+
             <input
               type="radio"
               name="opcao-kit"
@@ -501,6 +536,7 @@ function abrirDetalhesProduto(id) {
               ${escaparTexto(opcao.descricao)} —
               <strong>${dinheiroProduto(opcao.preco)}</strong>
             </span>
+
           </label>
         `).join("")}
       </div>
@@ -523,6 +559,7 @@ function abrirDetalhesProduto(id) {
       position:relative;
       text-align:center;
     ">
+
       <button
         type="button"
         id="fechar-modal-produto"
@@ -564,7 +601,11 @@ function abrirDetalhesProduto(id) {
           gap:15px;
           margin-top:12px;
         ">
-          <button type="button" id="diminuir-quantidade" class="botao">−</button>
+
+          <button
+            type="button"
+            id="diminuir-quantidade"
+            class="botao">−</button>
 
           <input
             id="quantidade-produto"
@@ -572,16 +613,32 @@ function abrirDetalhesProduto(id) {
             min="1"
             step="1"
             value="1"
-            style="width:75px;padding:10px;text-align:center;font-size:18px">
+            style="
+              width:75px;
+              padding:10px;
+              text-align:center;
+              font-size:18px;
+            ">
 
-          <button type="button" id="aumentar-quantidade" class="botao">+</button>
+          <button
+            type="button"
+            id="aumentar-quantidade"
+            class="botao">+</button>
+
         </div>
       </div>
 
       <p>
         Subtotal:
-        <strong id="subtotal-produto" style="color:#c76ba8;font-size:20px">
-          ${dinheiroProduto(ehKit ? opcoes[0].preco : produto.preco)}
+
+        <strong
+          id="subtotal-produto"
+          style="color:#c76ba8;font-size:20px">
+
+          ${dinheiroProduto(
+            ehKit ? opcoes[0].preco : produto.preco
+          )}
+
         </strong>
       </p>
 
@@ -590,8 +647,11 @@ function abrirDetalhesProduto(id) {
         id="adicionar-produto-modal"
         class="botao botao-whatsapp"
         style="width:100%">
+
         Adicionar ao carrinho 🎀
+
       </button>
+
     </div>
   `;
 
@@ -695,7 +755,9 @@ function abrirDetalhesProduto(id) {
     });
 }
 
+// ======================================================
 // FECHAR DETALHES
+// ======================================================
 
 function fecharDetalhesProduto() {
   const modal = document.getElementById("modal-detalhes-produto");
