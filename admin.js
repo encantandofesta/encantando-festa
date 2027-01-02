@@ -1617,10 +1617,10 @@ function criarControlePagamento(pedido) {
   painel.style.background = "#fff8fc";
 
   const linha = document.createElement("div");
-  linha.style.display = "grid";
-  linha.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
-  linha.style.gap = "10px";
-
+linha.style.display = "grid";
+linha.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+linha.style.gap = "8px";
+  
   function criarCampo(rotuloTexto) {
     const grupo = document.createElement("div");
     const rotulo = elemento("label", rotuloTexto);
