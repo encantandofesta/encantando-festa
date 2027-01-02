@@ -2304,108 +2304,127 @@ async function carregarClientes() {
     area.appendChild(caixa);
   });
 }
-async function carregarFinanceiro() {
-  // ======================================================
-// CARREGAR CLIENTES
+// ======================================================
+// CARREGAR FINANCEIRO
 // ======================================================
 
-async function carregarClientes() {
-  const area = document.getElementById("lista-clientes");
+async function carregarFinanceiro() {
+  const area = document.getElementById("resumo-financeiro");
 
   if (!area) {
-    console.error("Área lista-clientes não encontrada no HTML.");
+    console.error("Área resumo-financeiro não encontrada no HTML.");
     return;
   }
 
-  area.textContent = "Carregando clientes...";
-
-  const { data, error } = await supabaseClient
-    .from("clientes")
-    .select("*")
-    .order("criado_em", { ascending: false });
-
-  if (error) {
-    console.error("Erro ao carregar clientes:", error);
-    area.textContent = "Não foi possível carregar os clientes.";
-    return;
-  }
-
-  area.replaceChildren();
-
-  if (!data || data.length === 0) {
-    area.textContent = "Ainda não há clientes cadastrados.";
-    return;
-  }
-
-  data.forEach(cliente => {
-    const caixa = document.createElement("div");
-    caixa.className = "produto";
-    caixa.style.marginBottom = "12px";
-
-    const nome = elemento(
-      "h3",
-      cliente.nome || "Cliente sem nome"
-    );
-
-    const whatsapp = elemento(
-      "p",
-      `WhatsApp: ${cliente.whatsapp || "-"}`
-    );
-
-    const cadastro = elemento(
-      "p",
-      `Cadastro: ${dataBR(cliente.criado_em)}`
-    );
-
-    const numeroCliente = String(
-      cliente.whatsapp || ""
-    ).replace(/\D/g, "");
-
-    const pedidosCliente = pedidosCarregados.filter(pedido => {
-      const numeroPedido = String(
-        pedido.cliente_whatsapp || ""
-      ).replace(/\D/g, "");
-
-      return numeroCliente && numeroPedido === numeroCliente;
-    });
-
-    const historico = elemento(
-      "p",
-      `Pedidos registrados: ${pedidosCliente.length}`
-    );
-
-    caixa.append(
-      nome,
-      whatsapp,
-      cadastro,
-      historico
-    );
-
-    if (numeroCliente) {
-      const botaoWhatsApp = elemento(
-        "button",
-        "Conversar no WhatsApp"
-      );
-
-      botaoWhatsApp.type = "button";
-
-      botaoWhatsApp.addEventListener("click", () => {
-        window.open(
-          `https://wa.me/${numeroCliente}`,
-          "_blank"
-        );
-      });
-
-      caixa.appendChild(botaoWhatsApp);
-    }
-
-    area.appendChild(caixa);
-  });
-}
-  const area = document.getElementById("resumo-financeiro");
   area.replaceChildren();
 
   const formulario = document.createElement("form");
+
+  formulario.innerHTML = `
+    <h3>Registrar movimentação</h3>
+
+    <label>Tipo</label>
+    <select id="financeiro-tipo">
+      <option value="entrada">Entrada</option>
+      <option value="saida">Saída / Despesa</option>
+    </select>
+
+    <label>Descrição</label>
+    <input id="financeiro-descricao" required>
+
+    <label>Valor (R$)</label>
+    <input
+      id="financeiro-valor"
+      type="number"
+      min="0.01"
+      step="0.01"
+      required
+    >
+
+    <button type="submit">Salvar movimentação</button>
+  `;
+
+  formulario.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const tipo = formulario
+      .querySelector("#financeiro-tipo")
+      .value;
+
+    const descricao = formulario
+      .querySelector("#financeiro-descricao")
+      .value.trim();
+
+    const valor = Number(
+      formulario.querySelector("#financeiro-valor").value
+    );
+
+    if (!descricao || !Number.isFinite(valor) || valor <= 0) {
+      return;
+    }
+
+    const { error } = await supabaseClient
+      .from("movimentacoes_financeiras")
+      .insert({
+        tipo,
+        descricao,
+        valor
+      });
+
+    if (error) {
+      alert("Não foi possível salvar a movimentação.");
+      console.error("Erro ao salvar movimentação:", error);
+      return;
+    }
+
+    await carregarFinanceiro();
+    await atualizarDashboard();
+  });
+
+  area.appendChild(formulario);
+
+  const { data, error } = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .select("*")
+    .order("data_movimentacao", { ascending: false });
+
+  if (error) {
+    area.appendChild(
+      elemento("p", "Não foi possível consultar o financeiro.")
+    );
+
+    console.error("Erro ao consultar financeiro:", error);
+    return;
+  }
+
+  let entradas = 0;
+  let saidas = 0;
+
+  (data || []).forEach(mov => {
+    if (mov.tipo === "entrada") {
+      entradas += Number(mov.valor);
+    }
+
+    if (mov.tipo === "saida") {
+      saidas += Number(mov.valor);
+    }
+  });
+
+  area.append(
+    elemento("h3", `Entradas: ${dinheiro(entradas)}`),
+    elemento("h3", `Despesas: ${dinheiro(saidas)}`),
+    elemento("h2", `Saldo: ${dinheiro(entradas - saidas)}`)
+  );
+
+  (data || []).forEach(mov => {
+    area.appendChild(
+      elemento(
+        "p",
+        `${dataBR(mov.data_movimentacao)} — ${mov.tipo} — ${mov.descricao}: ${dinheiro(mov.valor)}`
+      )
+    );
+  });
+}
 
   formulario.innerHTML = `
     <h3>Registrar movimentação</h3>
