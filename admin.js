@@ -1713,7 +1713,6 @@ seletorStatus.addEventListener("change", async () => {
 });
 
 linha.append(campoStatus, campoValor, campoForma);
-  linha.append(campoValor, campoForma);
 
   const aviso = elemento("small", "Salvamento automático");
   aviso.style.display = "block";
