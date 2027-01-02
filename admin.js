@@ -1930,26 +1930,86 @@ async function carregarPedidos() {
     controlePagamento.style.background = "transparent";
 
     // ==============================================
-    // BOTÃO DETALHES
-    // ==============================================
+// BOTÕES: DETALHES E EXCLUIR PEDIDO
+// ==============================================
 
-    const botaoDetalhes = elemento(
-      "button",
-      "Ver detalhes do pedido"
+const linhaBotoes = document.createElement("div");
+
+linhaBotoes.style.display = "flex";
+linhaBotoes.style.gap = "8px";
+linhaBotoes.style.marginTop = "8px";
+
+const botaoDetalhes = elemento(
+  "button",
+  "Ver detalhes do pedido"
+);
+
+botaoDetalhes.type = "button";
+botaoDetalhes.style.flex = "1";
+botaoDetalhes.style.margin = "0";
+
+const botaoExcluir = elemento(
+  "button",
+  "Excluir pedido"
+);
+
+botaoExcluir.type = "button";
+botaoExcluir.style.flex = "1";
+botaoExcluir.style.margin = "0";
+botaoExcluir.style.background = "#c0392b";
+botaoExcluir.style.color = "#ffffff";
+
+botaoExcluir.addEventListener("click", async () => {
+  const confirmar = confirm(
+    `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
+  );
+
+  if (!confirmar) return;
+
+  botaoExcluir.disabled = true;
+  botaoExcluir.textContent = "Excluindo...";
+
+  const { error } = await supabaseClient
+    .from("pedidos")
+    .delete()
+    .eq("id", pedido.id);
+
+  if (error) {
+    console.error("Erro ao excluir pedido:", error);
+
+    alert(
+      "Não foi possível excluir o pedido. Verifique se existem registros relacionados."
     );
 
-    botaoDetalhes.type = "button";
-    botaoDetalhes.style.width = "100%";
-    botaoDetalhes.style.marginTop = "8px";
+    botaoExcluir.disabled = false;
+    botaoExcluir.textContent = "Excluir pedido";
+    return;
+  }
 
-    resumo.append(
-      titulo,
-      cliente,
-      data,
-      controlePagamento,
-      botaoDetalhes
-    );
+  pedidosCarregados = pedidosCarregados.filter(
+    item => item.id !== pedido.id
+  );
 
+  caixa.remove();
+
+  await atualizarDashboard();
+  await atualizarRelatorios();
+
+  alert("Pedido excluído com sucesso!");
+});
+
+linhaBotoes.append(
+  botaoDetalhes,
+  botaoExcluir
+);
+
+resumo.append(
+  titulo,
+  cliente,
+  data,
+  controlePagamento,
+  linhaBotoes
+);
     // ==============================================
     // DETALHES RECOLHIDOS INICIALMENTE
     // ==============================================
