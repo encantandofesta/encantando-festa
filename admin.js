@@ -1659,7 +1659,60 @@ linha.style.gap = "8px";
 
   seletorForma.value = pedido.forma_pagamento || "";
   campoForma.appendChild(seletorForma);
+const campoStatus = criarCampo("Status");
 
+const seletorStatus = document.createElement("select");
+seletorStatus.style.width = "100%";
+
+[
+  ["orcamento", "Orçamento"],
+  ["pedido_feito", "Pedido recebido"],
+  ["em_producao", "Em produção"],
+  ["finalizado", "Finalizado"],
+  ["cancelado", "Cancelado"]
+].forEach(([valor, texto]) => {
+  const opcao = elemento("option", texto);
+  opcao.value = valor;
+  seletorStatus.appendChild(opcao);
+});
+
+seletorStatus.value = pedido.status || "pedido_feito";
+
+campoStatus.appendChild(seletorStatus);
+
+seletorStatus.addEventListener("change", async () => {
+  const statusAnterior = pedido.status;
+  const novoStatus = seletorStatus.value;
+
+  seletorStatus.disabled = true;
+  aviso.textContent = "Salvando status...";
+
+  try {
+    const { error } = await supabaseClient
+      .from("pedidos")
+      .update({ status: novoStatus })
+      .eq("id", pedido.id);
+
+    if (error) throw error;
+
+    pedido.status = novoStatus;
+    aviso.textContent = "✓ Status salvo automaticamente";
+    aviso.style.color = "#287a45";
+
+    await atualizarRelatorios();
+
+  } catch (erro) {
+    console.error("Erro ao salvar status:", erro);
+    seletorStatus.value = statusAnterior || "pedido_feito";
+    aviso.textContent = "Erro ao salvar status.";
+    aviso.style.color = "#b42318";
+
+  } finally {
+    seletorStatus.disabled = false;
+  }
+});
+
+linha.append(campoStatus, campoValor, campoForma);
   linha.append(campoValor, campoForma);
 
   const aviso = elemento("small", "Salvamento automático");
