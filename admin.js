@@ -1982,6 +1982,19 @@ botaoExcluir.addEventListener("click", async () => {
   botaoExcluir.disabled = true;
   botaoExcluir.textContent = "Excluindo...";
 
+    const { error: erroFinanceiro } = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .delete()
+    .eq("pedido_id", pedido.id);
+
+  if (erroFinanceiro) {
+    console.error("Erro ao excluir financeiro:", erroFinanceiro);
+    alert("Não foi possível excluir os lançamentos financeiros.");
+    botaoExcluir.disabled = false;
+    botaoExcluir.textContent = "Excluir pedido";
+    return;
+  }
+
   const { error } = await supabaseClient
     .from("pedidos")
     .delete()
