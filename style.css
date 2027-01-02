@@ -390,6 +390,117 @@ footer small {
   margin-top: 15px;
 }
 
+/* ==========================================
+   TEMAS JÁ PRODUZIDOS - VITRINE HORIZONTAL
+========================================== */
+
+#temas-loja {
+  background: linear-gradient(135deg, #fff0f8, #f5edff);
+}
+
+/* Todos os temas em uma única linha */
+.lista-temas-loja,
+#temas-loja .grade-temas {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start;
+  gap: 22px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 15px 5px 25px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rosa-escuro) var(--rosa-claro);
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Barra de rolagem */
+.lista-temas-loja::-webkit-scrollbar,
+#temas-loja .grade-temas::-webkit-scrollbar {
+  height: 8px;
+}
+
+.lista-temas-loja::-webkit-scrollbar-track,
+#temas-loja .grade-temas::-webkit-scrollbar-track {
+  background: var(--rosa-claro);
+  border-radius: 20px;
+}
+
+.lista-temas-loja::-webkit-scrollbar-thumb,
+#temas-loja .grade-temas::-webkit-scrollbar-thumb {
+  background: var(--rosa-escuro);
+  border-radius: 20px;
+}
+
+/* Cada tema ocupa um espaço fixo */
+.lista-temas-loja > *,
+#temas-loja .grade-temas > * {
+  flex: 0 0 110px !important;
+  min-width: 110px;
+}
+
+.tema-loja-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--texto);
+  padding: 5px;
+  transition: transform 0.25s;
+}
+
+.tema-loja-btn:hover {
+  transform: translateY(-5px);
+}
+
+.tema-loja-emoji {
+  width: 90px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid var(--rosa);
+  box-shadow: var(--sombra);
+  font-size: 42px;
+  transition: 0.25s;
+}
+
+.tema-loja-btn.ativo .tema-loja-emoji {
+  border-color: var(--rosa-escuro);
+  background: var(--rosa-claro);
+  box-shadow: 0 0 0 4px var(--lilas);
+}
+
+.tema-loja-nome {
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  max-width: 110px;
+  overflow-wrap: anywhere;
+}
+
+.tema-loja-btn.ativo .tema-loja-nome {
+  color: var(--rosa-escuro);
+}
+
+/* Compatibilidade com cartões de temas antigos */
+#temas-loja .tema-card {
+  flex: 0 0 110px;
+  min-width: 110px;
+}
+
+/* ==========================================
+   RESPONSIVIDADE PARA CELULARES
+========================================== */
+
 @media (max-width: 650px) {
   .marca h1 {
     font-size: 28px;
@@ -442,99 +553,16 @@ footer small {
   .carrinho-caixa {
     padding: 18px;
   }
-}
 
-/* ==========================================
-   TEMAS DE PRODUTOS NA VITRINE
-========================================== */
-
-#temas-loja {
-  background: linear-gradient(135deg, #fff0f8, #f5edff);
-}
-
-.lista-temas-loja {
-  display: flex;
-  align-items: flex-start;
-  gap: 22px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 15px 5px 25px;
-  scroll-behavior: smooth;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rosa-escuro) var(--rosa-claro);
-}
-
-.lista-temas-loja::-webkit-scrollbar {
-  height: 8px;
-}
-
-.lista-temas-loja::-webkit-scrollbar-track {
-  background: var(--rosa-claro);
-  border-radius: 20px;
-}
-
-.lista-temas-loja::-webkit-scrollbar-thumb {
-  background: var(--rosa-escuro);
-  border-radius: 20px;
-}
-
-.tema-loja-btn {
-  flex: 0 0 110px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  color: var(--texto);
-  padding: 5px;
-  transition: transform 0.25s;
-}
-
-.tema-loja-btn:hover {
-  transform: translateY(-5px);
-}
-
-.tema-loja-emoji {
-  width: 90px;
-  height: 90px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: white;
-  border: 3px solid var(--rosa);
-  box-shadow: var(--sombra);
-  font-size: 42px;
-  transition: 0.25s;
-}
-
-.tema-loja-btn.ativo .tema-loja-emoji {
-  border-color: var(--rosa-escuro);
-  background: var(--rosa-claro);
-  box-shadow: 0 0 0 4px var(--lilas);
-}
-
-.tema-loja-nome {
-  font-size: 14px;
-  font-weight: bold;
-  text-align: center;
-  max-width: 110px;
-  overflow-wrap: anywhere;
-}
-
-.tema-loja-btn.ativo .tema-loja-nome {
-  color: var(--rosa-escuro);
-}
-
-@media (max-width: 650px) {
-  .lista-temas-loja {
+  .lista-temas-loja,
+  #temas-loja .grade-temas {
     gap: 15px;
   }
 
-  .tema-loja-btn {
-    flex-basis: 95px;
+  .lista-temas-loja > *,
+  #temas-loja .grade-temas > * {
+    flex-basis: 95px !important;
+    min-width: 95px;
   }
 
   .tema-loja-emoji {
