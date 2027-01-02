@@ -1817,13 +1817,14 @@ linha.append(campoStatus, campoValor, campoForma);
       if (diferencaCentavos !== 0) {
         const { error: erroFinanceiro } = await supabaseClient
           .from("movimentacoes_financeiras")
-          .insert({
-            tipo: diferencaCentavos > 0 ? "entrada" : "saida",
-            descricao: diferencaCentavos > 0
-              ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${novaForma})`
-              : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id}`,
-            valor: Math.abs(diferencaCentavos) / 100
-          });
+         .insert({
+  pedido_id: pedido.id,
+  tipo: diferencaCentavos > 0 ? "entrada" : "saida",
+  descricao: diferencaCentavos > 0
+    ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${novaForma})`
+    : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id}`,
+  valor: Math.abs(diferencaCentavos) / 100
+});
 
         if (erroFinanceiro) {
           console.error("Erro no financeiro:", erroFinanceiro);
