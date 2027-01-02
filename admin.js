@@ -1849,6 +1849,7 @@ function criarControlePagamento(pedido) {
 // CARREGAR PEDIDOS
 // ======================================================
 
+
 async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
   area.textContent = "Carregando pedidos...";
@@ -1874,25 +1875,288 @@ async function carregarPedidos() {
   pedidosCarregados.forEach(pedido => {
     const caixa = document.createElement("div");
     caixa.className = "produto";
+    caixa.style.marginBottom = "15px";
 
-    caixa.append(
-      elemento("h3", `Pedido #${pedido.numero_pedido || pedido.id}`),
-      elemento("p", `Cliente: ${pedido.cliente_nome || "Não informado"}`),
-      elemento("p", `WhatsApp: ${pedido.cliente_whatsapp || "-"}`),
-      elemento("p", `Data: ${dataBR(pedido.criado_em)}`),
-      elemento("p", `Tema: ${pedido.tema_festa || "-"}`),
-      elemento("p", `Total: ${dinheiro(pedido.valor_total)}`),
-      elemento("p", `Produtos: ${JSON.stringify(pedido.produtos || [])}`)
+    // ==============================================
+    // RESUMO DO PEDIDO - VISÍVEL INICIALMENTE
+    // ==============================================
+
+    const resumo = document.createElement("div");
+
+    const titulo = elemento(
+      "h3",
+      `Pedido #${pedido.numero_pedido || pedido.id}`
     );
 
-    // Controle de pagamento individual do pedido.
-    caixa.appendChild(criarControlePagamento(pedido));
+    const cliente = elemento(
+      "p",
+      `Cliente: ${pedido.cliente_nome || "Não informado"}`
+    );
 
-    // O status do pedido permanece independente do pagamento.
-    const rotuloStatus = elemento("p", "Status do pedido:");
-    rotuloStatus.style.fontWeight = "bold";
+    const whatsapp = elemento(
+      "p",
+      `WhatsApp: ${pedido.cliente_whatsapp || "-"}`
+    );
+
+    const data = elemento(
+      "p",
+      `Data: ${dataBR(pedido.criado_em)}`
+    );
+
+    const tema = elemento(
+      "p",
+      `Tema: ${pedido.tema_festa || "-"}`
+    );
+
+    const total = elemento(
+      "h3",
+      `Total do pedido: ${dinheiro(pedido.valor_total)}`
+    );
+
+    const statusAtual = {
+      orcamento: "Orçamento",
+      pedido_feito: "Pedido recebido",
+      em_producao: "Em produção",
+      finalizado: "Finalizado",
+      cancelado: "Cancelado"
+    };
+
+    const statusResumo = elemento(
+      "p",
+      `Status: ${statusAtual[pedido.status] || pedido.status || "Pedido recebido"}`
+    );
+
+    statusResumo.style.fontWeight = "bold";
+
+    const botaoDetalhes = elemento(
+      "button",
+      "Ver detalhes do pedido"
+    );
+
+    botaoDetalhes.type = "button";
+    botaoDetalhes.style.width = "100%";
+    botaoDetalhes.style.marginTop = "10px";
+
+    resumo.append(
+      titulo,
+      cliente,
+      whatsapp,
+      data,
+      tema,
+      total,
+      statusResumo,
+      botaoDetalhes
+    );
+
+    // ==============================================
+    // DETALHES - RECOLHIDOS INICIALMENTE
+    // ==============================================
+
+    const detalhes = document.createElement("div");
+    detalhes.hidden = true;
+    detalhes.style.marginTop = "15px";
+    detalhes.style.paddingTop = "12px";
+    detalhes.style.borderTop = "1px solid #e5c5d8";
+
+    botaoDetalhes.addEventListener("click", () => {
+      detalhes.hidden = !detalhes.hidden;
+
+      botaoDetalhes.textContent = detalhes.hidden
+        ? "Ver detalhes do pedido"
+        : "Ocultar detalhes do pedido";
+    });
+
+    detalhes.appendChild(
+      elemento("h3", "Detalhes do pedido")
+    );
+
+    // ==============================================
+    // INFORMAÇÕES DA FESTA
+    // ==============================================
+
+    const informacoesFesta = document.createElement("div");
+
+    informacoesFesta.append(
+      elemento("p", `Tema: ${pedido.tema_festa || "-"}`),
+      elemento("p", `Nome da criança: ${pedido.nome_crianca || "-"}`),
+      elemento("p", `Idade: ${pedido.idade_crianca || "-"}`)
+    );
+
+    if (pedido.observacoes) {
+      informacoesFesta.appendChild(
+        elemento("p", `Observações: ${pedido.observacoes}`)
+      );
+    }
+
+    detalhes.appendChild(informacoesFesta);
+
+    // ==============================================
+    // PRODUTOS DO PEDIDO
+    // ==============================================
+
+    detalhes.appendChild(
+      elemento("h4", "Produtos do pedido")
+    );
+
+    const listaProdutos = document.createElement("div");
+
+    const produtos = Array.isArray(pedido.produtos)
+      ? pedido.produtos
+      : [];
+
+    if (!produtos.length) {
+      listaProdutos.textContent =
+        "Nenhum produto detalhado foi encontrado neste pedido.";
+    }
+
+    produtos.forEach((produto, indice) => {
+      const item = document.createElement("div");
+
+      item.style.padding = "10px";
+      item.style.marginBottom = "10px";
+      item.style.border = "1px solid #e5c5d8";
+      item.style.borderRadius = "8px";
+      item.style.background = "#fff8fc";
+
+      if (typeof produto !== "object" || produto === null) {
+        item.appendChild(
+          elemento("p", String(produto))
+        );
+
+        listaProdutos.appendChild(item);
+        return;
+      }
+
+      const nome =
+        produto.nome ||
+        produto.produto ||
+        produto.name ||
+        `Produto ${indice + 1}`;
+
+      const quantidade = Number(
+        produto.quantidade ??
+        produto.qtd ??
+        produto.quantity ??
+        1
+      );
+
+      const preco = Number(
+        produto.preco_unitario ??
+        produto.preco ??
+        produto.valor_unitario ??
+        produto.price ??
+        0
+      );
+
+      const totalItem = Number(
+        produto.total ??
+        produto.subtotal ??
+        produto.valor_total ??
+        (quantidade * preco)
+      );
+
+      item.appendChild(
+        elemento("strong", String(nome))
+      );
+
+      item.appendChild(
+        elemento(
+          "p",
+          `Quantidade: ${quantidade}`
+        )
+      );
+
+      const descricao =
+        produto.descricao ||
+        produto.description;
+
+      if (descricao) {
+        item.appendChild(
+          elemento("p", `Descrição: ${descricao}`)
+        );
+      }
+
+      const modelo =
+        produto.modelo ||
+        produto.model ||
+        produto.nome_modelo;
+
+      if (modelo) {
+        item.appendChild(
+          elemento("p", `Modelo: ${modelo}`)
+        );
+      }
+
+      const opcaoKit =
+        produto.opcao_kit ||
+        produto.descricao_kit ||
+        produto.kit ||
+        produto.tamanho ||
+        produto.opcao;
+
+      if (opcaoKit) {
+        const textoKit = typeof opcaoKit === "object"
+          ? descricaoOpcaoKit(opcaoKit)
+          : String(opcaoKit);
+
+        item.appendChild(
+          elemento("p", `Opção do kit: ${textoKit}`)
+        );
+      }
+
+      if (produto.preco !== undefined ||
+          produto.preco_unitario !== undefined ||
+          produto.valor_unitario !== undefined ||
+          produto.price !== undefined) {
+        item.appendChild(
+          elemento("p", `Preço unitário: ${dinheiro(preco)}`)
+        );
+      }
+
+      if (
+        produto.total !== undefined ||
+        produto.subtotal !== undefined ||
+        produto.valor_total !== undefined ||
+        preco > 0
+      ) {
+        item.appendChild(
+          elemento("p", `Total do item: ${dinheiro(totalItem)}`)
+        );
+      }
+
+      listaProdutos.appendChild(item);
+    });
+
+    detalhes.appendChild(listaProdutos);
+
+    // ==============================================
+    // CONTROLE DE PAGAMENTO
+    // ==============================================
+
+    detalhes.appendChild(
+      criarControlePagamento(pedido)
+    );
+
+    // ==============================================
+    // STATUS DO PEDIDO - INDEPENDENTE DO PAGAMENTO
+    // ==============================================
+
+    detalhes.appendChild(
+      elemento("h4", "Status do pedido")
+    );
+
+    const explicacaoStatus = elemento(
+      "small",
+      "Alterar o status do pedido não altera o pagamento registrado."
+    );
+
+    explicacaoStatus.style.display = "block";
+    explicacaoStatus.style.marginBottom = "8px";
 
     const seletor = document.createElement("select");
+    seletor.style.width = "100%";
+    seletor.style.boxSizing = "border-box";
+    seletor.style.marginBottom = "12px";
 
     [
       ["orcamento", "Orçamento"],
@@ -1910,6 +2174,7 @@ async function carregarPedidos() {
 
     seletor.addEventListener("change", async () => {
       const novoStatus = seletor.value;
+      seletor.disabled = true;
 
       const { error } = await supabaseClient
         .from("pedidos")
@@ -1919,7 +2184,9 @@ async function carregarPedidos() {
       if (error) {
         alert("Não foi possível atualizar o pedido.");
         console.error(error);
-        seletor.value = pedido.status;
+
+        seletor.value = pedido.status || "pedido_feito";
+        seletor.disabled = false;
         return;
       }
 
@@ -1929,19 +2196,46 @@ async function carregarPedidos() {
       await atualizarRelatorios();
     });
 
+    detalhes.append(
+      explicacaoStatus,
+      seletor
+    );
+
+    // ==============================================
+    // PDF E WHATSAPP
+    // ==============================================
+
     const pdf = elemento("button", "Gerar PDF");
     pdf.type = "button";
-    pdf.addEventListener("click", () => gerarPDF(pedido));
+
+    pdf.addEventListener("click", () => {
+      gerarPDF(pedido);
+    });
 
     const zap = elemento("button", "Enviar pelo WhatsApp");
     zap.type = "button";
-    zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
 
-    caixa.append(
-      rotuloStatus,
-      seletor,
+    zap.addEventListener("click", () => {
+      enviarPedidoWhatsApp(pedido);
+    });
+
+    pdf.style.width = "100%";
+    pdf.style.marginBottom = "8px";
+
+    zap.style.width = "100%";
+
+    detalhes.append(
       pdf,
       zap
+    );
+
+    // ==============================================
+    // MONTAGEM DO PEDIDO
+    // ==============================================
+
+    caixa.append(
+      resumo,
+      detalhes
     );
 
     area.appendChild(caixa);
@@ -1949,59 +2243,6 @@ async function carregarPedidos() {
 
   await atualizarDashboard();
   await atualizarRelatorios();
-}
-
-async function carregarClientes() {
-  const area = document.getElementById("lista-clientes");
-
-  const { data, error } = await supabaseClient
-    .from("clientes")
-    .select("*")
-    .order("criado_em", { ascending: false });
-
-  if (error) {
-    area.textContent = "Não foi possível carregar os clientes.";
-    console.error(error);
-    return;
-  }
-
-  area.replaceChildren();
-
-  if (!data || !data.length) {
-    area.textContent = "Ainda não há clientes cadastrados.";
-    return;
-  }
-
-  data.forEach(cliente => {
-    const caixa = document.createElement("div");
-    caixa.className = "produto";
-
-    caixa.append(
-      elemento("h3", cliente.nome),
-      elemento("p", `WhatsApp: ${cliente.whatsapp}`),
-      elemento("p", `Cadastro: ${dataBR(cliente.criado_em)}`)
-    );
-
-    const historico = pedidosCarregados.filter(p =>
-      p.cliente_whatsapp === cliente.whatsapp
-    );
-
-    caixa.appendChild(elemento(
-      "p",
-      `Pedidos registrados: ${historico.length}`
-    ));
-
-    const zap = elemento("button", "Conversar no WhatsApp");
-    zap.type = "button";
-
-    zap.addEventListener("click", () => {
-      const numero = String(cliente.whatsapp).replace(/\D/g, "");
-      window.open(`https://wa.me/${numero}`, "_blank");
-    });
-
-    caixa.appendChild(zap);
-    area.appendChild(caixa);
-  });
 }
 
 async function carregarFinanceiro() {
