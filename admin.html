@@ -1,11 +1,14 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#e9b9d8">
   <title>Painel Administrativo - Encantando Festa</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
 <header class="topo">
@@ -15,30 +18,35 @@
 
 <main class="container">
 
+  <!-- LOGIN -->
   <section class="carrinho" id="area-login">
     <h2>Área da proprietária</h2>
     <p>Entre com seu e-mail e senha para administrar sua loja.</p>
+
     <form id="form-login">
       <label for="email-login">Seu e-mail</label>
-      <input type="email" id="email-login" required>
+      <input type="email" id="email-login" autocomplete="username" required>
 
       <label for="senha-login">Sua senha</label>
-      <input type="password" id="senha-login" required>
+      <input type="password" id="senha-login" autocomplete="current-password" required>
 
       <button type="submit">Entrar no painel</button>
     </form>
-    <div id="mensagem-login"></div>
+
+    <div id="mensagem-login" role="status" aria-live="polite"></div>
   </section>
 
+  <!-- PAINEL -->
   <section id="painel-admin" hidden>
 
-    <div class="carrinho">
+    <section class="carrinho">
       <h2>Bem-vinda à administração! 🎀</h2>
       <p>Gerencie sua loja em um só lugar.</p>
       <button type="button" id="btn-sair">Sair do painel</button>
-    </div>
+    </section>
 
-    <nav class="menu">
+    <!-- MENU -->
+    <nav class="menu" aria-label="Menu administrativo">
       <a href="#inicio-admin">Início</a>
       <a href="#produtos-admin">Produtos</a>
       <a href="#temas-admin">🎨 Temas de produtos</a>
@@ -50,7 +58,7 @@
       <a href="#visitas-admin">Visitas</a>
     </nav>
 
-    <!-- INÍCIO E RESUMO DO PAINEL -->
+    <!-- INÍCIO -->
     <section class="carrinho" id="inicio-admin">
       <h2>📊 Resumo da loja</h2>
       <div id="resumo-dashboard">
@@ -58,8 +66,10 @@
       </div>
     </section>
 
+    <!-- PRODUTOS -->
     <section class="carrinho" id="produtos-admin">
       <h2>🎁 Produtos</h2>
+
       <h3>Cadastrar novo produto</h3>
 
       <form id="form-produto">
@@ -79,6 +89,7 @@
         </div>
 
         <div id="campo-kits" hidden>
+
           <label for="modelo-kit">Usar modelo de kits salvo</label>
           <select id="modelo-kit">
             <option value="">Escolher modelo salvo</option>
@@ -91,11 +102,16 @@
           </button>
 
           <label for="nome-modelo-kit">Nome para salvar este modelo</label>
-          <input type="text" id="nome-modelo-kit" placeholder="Ex.: Kits festa">
+          <input
+            type="text"
+            id="nome-modelo-kit"
+            placeholder="Ex.: Kits festa"
+          >
 
           <button type="button" id="btn-salvar-modelo-kit">
             Salvar modelo de kits
           </button>
+
         </div>
 
         <label for="categoria-produto">Categoria</label>
@@ -106,9 +122,13 @@
           required
           placeholder="Digite ou escolha uma categoria"
         >
+
         <datalist id="categorias-salvas"></datalist>
 
-        <label for="descricao-salva">Escolher descrição já utilizada</label>
+        <label for="descricao-salva">
+          Escolher descrição já utilizada
+        </label>
+
         <select id="descricao-salva">
           <option value="">Escolher uma descrição salva</option>
         </select>
@@ -132,14 +152,14 @@
 
       </form>
 
-      <div id="mensagem-admin"></div>
+      <div id="mensagem-admin" role="status" aria-live="polite"></div>
 
       <h3>Produtos cadastrados</h3>
       <div id="lista-admin"></div>
     </section>
 
+    <!-- TEMAS -->
     <section class="carrinho" id="temas-admin">
-
       <h2>🎨 Temas de produtos</h2>
 
       <p>
@@ -184,17 +204,10 @@
           placeholder="Digite o nome do produto..."
         >
 
-        <div
-          id="tema-produtos"
-          class="lista-selecao-produtos"
-        ></div>
+        <div id="tema-produtos" class="lista-selecao-produtos"></div>
 
         <label>
-          <input
-            type="checkbox"
-            id="tema-ativo"
-            checked
-          >
+          <input type="checkbox" id="tema-ativo" checked>
           Tema ativo na loja
         </label>
 
@@ -208,18 +221,18 @@
 
       </form>
 
-      <div id="mensagem-tema"></div>
+      <div id="mensagem-tema" role="status" aria-live="polite"></div>
 
       <h3>Temas cadastrados</h3>
-
       <div id="lista-temas">
         <p>Os temas cadastrados aparecerão aqui.</p>
       </div>
-
     </section>
 
+    <!-- ORÇAMENTO -->
     <section class="carrinho" id="orcamento-admin">
       <h2>🎀 Fazer Orçamento</h2>
+
       <p>Monte um orçamento para enviar diretamente ao cliente.</p>
 
       <label for="orcamento-cliente">Nome do cliente (opcional)</label>
@@ -248,7 +261,10 @@
         <select id="orcamento-kit"></select>
       </div>
 
-      <label for="orcamento-quantidade">Quantidade de unidades ou kits</label>
+      <label for="orcamento-quantidade">
+        Quantidade de unidades ou kits
+      </label>
+
       <input
         type="number"
         id="orcamento-quantidade"
@@ -293,6 +309,7 @@
       </button>
 
       <h3>Itens do orçamento</h3>
+
       <div id="orcamento-lista-itens">
         Nenhum item adicionado.
       </div>
@@ -306,7 +323,10 @@
         value="0"
       >
 
-      <label for="orcamento-observacoes">Observações (opcional)</label>
+      <label for="orcamento-observacoes">
+        Observações (opcional)
+      </label>
+
       <textarea
         id="orcamento-observacoes"
         rows="3"
@@ -316,6 +336,7 @@
       <div id="orcamento-resumo"></div>
 
       <h3>Mensagem pronta para o cliente</h3>
+
       <textarea
         id="orcamento-mensagem"
         rows="14"
@@ -333,36 +354,59 @@
       <button type="button" id="orcamento-limpar">
         Limpar orçamento
       </button>
+
     </section>
 
+    <!-- PEDIDOS -->
     <section class="carrinho" id="pedidos-admin">
       <h2>📦 Pedidos e orçamentos</h2>
-      <div id="lista-pedidos">Os pedidos aparecerão aqui.</div>
+
+      <div id="lista-pedidos">
+        Os pedidos aparecerão aqui.
+      </div>
     </section>
 
+    <!-- CLIENTES -->
     <section class="carrinho" id="clientes-admin">
       <h2>👩 Clientes</h2>
-      <div id="lista-clientes">Os clientes cadastrados aparecerão aqui.</div>
+
+      <div id="lista-clientes">
+        Os clientes cadastrados aparecerão aqui.
+      </div>
     </section>
 
+    <!-- FINANCEIRO -->
     <section class="carrinho" id="financeiro-admin">
       <h2>💰 Financeiro</h2>
-      <div id="resumo-financeiro">O resumo financeiro aparecerá aqui.</div>
+
+      <div id="resumo-financeiro">
+        O resumo financeiro aparecerá aqui.
+      </div>
     </section>
 
+    <!-- RELATÓRIOS -->
     <section class="carrinho" id="relatorios-admin">
       <h2>📊 Relatórios de vendas</h2>
-      <div id="relatorio-vendas">Os relatórios aparecerão aqui.</div>
+
+      <div id="relatorio-vendas">
+        Os relatórios aparecerão aqui.
+      </div>
     </section>
 
+    <!-- VISITAS -->
     <section class="carrinho" id="visitas-admin">
       <h2>👀 Visitas à loja</h2>
-      <div id="resumo-visitas">Os dados de visitas aparecerão aqui.</div>
+
+      <div id="resumo-visitas">
+        Os dados de visitas aparecerão aqui.
+      </div>
     </section>
 
   </section>
+
 </main>
 
+<!-- BIBLIOTECAS E ARQUIVOS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase.js"></script>
 <script src="admin.js"></script>
