@@ -1741,6 +1741,8 @@ async function verificarNovosPedidos() {
 
 // CARREGAR PEDIDOS
 
+// CARREGAR PEDIDOS - VISUALIZAÇÃO RESUMIDA
+
 async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
 
@@ -1757,9 +1759,7 @@ async function carregarPedidos() {
     .order("criado_em", { ascending: false });
 
   if (error) {
-    area.textContent =
-      "Não foi possível carregar os pedidos.";
-
+    area.textContent = "Não foi possível carregar os pedidos.";
     console.error(error);
     return;
   }
@@ -1769,46 +1769,35 @@ async function carregarPedidos() {
 
   if (!pedidosCarregados.length) {
     area.textContent = "Ainda não há pedidos.";
+    return;
   }
 
   pedidosCarregados.forEach(pedido => {
     const caixa = document.createElement("div");
     caixa.className = "produto";
 
-    caixa.appendChild(elemento(
-      "h3",
-      `Pedido #${pedido.numero_pedido || pedido.id}`
-    ));
+    // INFORMAÇÕES RESUMIDAS
 
-    caixa.appendChild(elemento(
-      "p",
-      `Cliente: ${pedido.cliente_nome || "Não informado"}`
-    ));
+    caixa.append(
+      elemento(
+        "h3",
+        `Pedido #${pedido.numero_pedido || pedido.id}`
+      ),
+      elemento(
+        "p",
+        `Cliente: ${pedido.cliente_nome || "Não informado"}`
+      ),
+      elemento(
+        "p",
+        `Data: ${dataBR(pedido.criado_em)}`
+      ),
+      elemento(
+        "h3",
+        `Total: ${dinheiro(pedido.valor_total)}`
+      )
+    );
 
-    caixa.appendChild(elemento(
-      "p",
-      `WhatsApp: ${pedido.cliente_whatsapp || "-"}`
-    ));
-
-    caixa.appendChild(elemento(
-      "p",
-      `Data: ${dataBR(pedido.criado_em)}`
-    ));
-
-    caixa.appendChild(elemento(
-      "p",
-      `Tema: ${pedido.tema_festa || "-"}`
-    ));
-
-    caixa.appendChild(elemento(
-      "p",
-      `Total: ${dinheiro(pedido.valor_total)}`
-    ));
-
-    caixa.appendChild(elemento(
-      "p",
-      `Produtos: ${JSON.stringify(pedido.produtos || [])}`
-    ));
+    // STATUS DO PEDIDO
 
     const seletor = document.createElement("select");
 
@@ -1827,6 +1816,8 @@ async function carregarPedidos() {
     seletor.value = pedido.status || "pedido_feito";
 
     seletor.addEventListener("change", async () => {
+      const statusAnterior = pedido.status;
+
       const { error } = await supabaseClient
         .from("pedidos")
         .update({ status: seletor.value })
@@ -1835,7 +1826,7 @@ async function carregarPedidos() {
       if (error) {
         alert("Não foi possível atualizar o pedido.");
         console.error(error);
-        seletor.value = pedido.status;
+        seletor.value = statusAnterior || "pedido_feito";
         return;
       }
 
@@ -1870,7 +1861,7 @@ async function carregarPedidos() {
 
       if (error) {
         console.error("Erro ao excluir pedido:", error);
-        alert("Não foi possível excluir o pedido. Confira as permissões do Supabase.");
+        alert("Não foi possível excluir o pedido.");
         excluirPedido.disabled = false;
         excluirPedido.textContent = "Excluir pedido";
         return;
@@ -1881,15 +1872,26 @@ async function carregarPedidos() {
       await carregarPainel();
     });
 
+    // GERAR PDF
+
     const pdf = elemento("button", "Gerar PDF");
     pdf.type = "button";
+
     pdf.addEventListener("click", () => gerarPDF(pedido));
+
+    // ENVIAR PELO WHATSAPP
 
     const zap = elemento("button", "Enviar pelo WhatsApp");
     zap.type = "button";
+
     zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
 
-    caixa.append(excluirPedido, pdf, zap);
+    caixa.append(
+      excluirPedido,
+      pdf,
+      zap
+    );
+
     area.appendChild(caixa);
   });
 
