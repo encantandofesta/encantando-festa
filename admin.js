@@ -2506,6 +2506,7 @@ async function carregarVisitas() {
 // DASHBOARD E RELATÓRIOS
 // ======================================================
 
+
 async function atualizarDashboard() {
   const area = document.getElementById("resumo-dashboard");
 
@@ -2514,7 +2515,7 @@ async function atualizarDashboard() {
     .select("tipo,valor,data_movimentacao");
 
   if (error) {
-    console.error(error);
+    console.error("Erro ao atualizar dashboard:", error);
     return;
   }
 
@@ -2526,12 +2527,22 @@ async function atualizarDashboard() {
   const semana = inicioSemana();
   const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
 
-  const entradas = movimentacoes.filter(m => m.tipo === "entrada");
+  const entradas = movimentacoes.filter(
+    m => m.tipo === "entrada"
+  );
+
+  const despesas = movimentacoes.filter(
+    m => m.tipo === "saida"
+  );
 
   const somar = lista => lista.reduce(
-    (soma, item) => soma + Number(item.valor),
+    (soma, item) => soma + Number(item.valor || 0),
     0
   );
+
+  const totalRecebido = somar(entradas);
+  const totalDespesas = somar(despesas);
+  const saldo = totalRecebido - totalDespesas;
 
   const entradasHoje = somar(entradas.filter(m =>
     new Date(m.data_movimentacao) >= hoje
@@ -2545,35 +2556,61 @@ async function atualizarDashboard() {
     new Date(m.data_movimentacao) >= mes
   ));
 
+  // PEDIDOS EM ANDAMENTO
+  const statusEmAndamento = [
+    "pedido_recebido",
+    "aguardando_pagamento",
+    "desenvolvimento_arte",
+    "em_producao",
+    "pronto_entrega"
+  ];
+
   const pedidosAbertos = pedidosCarregados.filter(p =>
-    ["pedido_feito", "em_producao"].includes(p.status)
+    statusEmAndamento.includes(p.status)
   ).length;
+
+  // VALORES A RECEBER
+  // Pedido recebido ainda não entra nessa soma.
+  // Finalizado e cancelado também não entram.
+  const statusAReceber = [
+    "aguardando_pagamento",
+    "desenvolvimento_arte",
+    "em_producao",
+    "pronto_entrega"
+  ];
+
+  const totalAReceberCentavos = pedidosCarregados.reduce(
+    (soma, pedido) => {
+      if (!statusAReceber.includes(pedido.status)) {
+        return soma;
+      }
+
+      const total = Math.max(
+        0,
+        paraCentavos(pedido.valor_total)
+      );
+
+      const pago = Math.max(
+        0,
+        paraCentavos(pedido.valor_pago)
+      );
+
+      return soma + Math.max(0, total - pago);
+    },
+    0
+  );
+
+  const totalAReceber = totalAReceberCentavos / 100;
 
   area.replaceChildren(
     elemento("h3", `Pedidos em andamento: ${pedidosAbertos}`),
     elemento("h3", `Entradas hoje: ${dinheiro(entradasHoje)}`),
     elemento("h3", `Entradas nesta semana: ${dinheiro(entradasSemana)}`),
-    elemento("h3", `Entradas neste mês: ${dinheiro(entradasMes)}`)
-  );
-}
-
-async function atualizarRelatorios() {
-  const area = document.getElementById("relatorio-vendas");
-
-  const vendas = pedidosCarregados.filter(pedidoEhVenda);
-
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  const semana = inicioSemana();
-  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-
-  area.replaceChildren(
-    elemento("h3", `Pedidos registrados: ${vendas.length}`),
-    elemento("p", `Pedidos hoje: ${vendas.filter(p => new Date(p.criado_em) >= hoje).length}`),
-    elemento("p", `Pedidos nesta semana: ${vendas.filter(p => new Date(p.criado_em) >= semana).length}`),
-    elemento("p", `Pedidos neste mês: ${vendas.filter(p => new Date(p.criado_em) >= mes).length}`),
-    elemento("p", "Orçamentos e cancelamentos não são contados como vendas.")
+    elemento("h3", `Entradas neste mês: ${dinheiro(entradasMes)}`),
+    elemento("h3", `Total recebido: ${dinheiro(totalRecebido)}`),
+    elemento("h3", `Despesas: ${dinheiro(totalDespesas)}`),
+    elemento("h3", `Saldo: ${dinheiro(saldo)}`),
+    elemento("h3", `A receber: ${dinheiro(totalAReceber)}`)
   );
 }
 
