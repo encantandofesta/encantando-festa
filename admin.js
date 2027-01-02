@@ -2683,6 +2683,7 @@ botaoRegistrarPedido.addEventListener(
   registrarPedidoOrcamento
 );
 
+
 async function registrarPedidoOrcamento() {
   if (!itensOrcamento.length) {
     alert("Adicione pelo menos um produto ao orçamento.");
@@ -2715,7 +2716,7 @@ async function registrarPedidoOrcamento() {
 
   const valorInformado = prompt(
     `Valor total do pedido: ${dinheiro(total)}\n\nQuanto a cliente já pagou?`,
-    total.toFixed(2)
+    "0.00"
   );
 
   if (valorInformado === null) return;
@@ -2752,7 +2753,7 @@ async function registrarPedidoOrcamento() {
   }
 
   const statusPagamento =
-    valorPago >= total
+    valorPago >= total && total > 0
       ? "pago"
       : valorPago > 0
         ? "parcial"
@@ -2784,7 +2785,7 @@ async function registrarPedidoOrcamento() {
         forma_pagamento: formaPagamento || null,
         status_pagamento: statusPagamento,
         produtos,
-        status: "pedido_feito",
+        status: "pedido_recebido",
         observacoes
       })
       .select()
@@ -2796,6 +2797,7 @@ async function registrarPedidoOrcamento() {
       const { error: erroFinanceiro } = await supabaseClient
         .from("movimentacoes_financeiras")
         .insert({
+          pedido_id: pedido.id,
           tipo: "entrada",
           descricao: `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${cliente} (${formaPagamento})`,
           valor: valorPago
