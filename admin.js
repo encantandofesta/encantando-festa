@@ -1601,9 +1601,9 @@ async function carregarPainel() {
 // NOVO: CONTROLE DE PAGAMENTO DE CADA PEDIDO
 // ======================================================
 
-
 function criarControlePagamento(pedido) {
   const totalCentavos = Math.max(0, paraCentavos(pedido.valor_total));
+
   let recebidoCentavos = Math.min(
     totalCentavos,
     Math.max(0, paraCentavos(pedido.valor_pago))
@@ -1617,22 +1617,26 @@ function criarControlePagamento(pedido) {
   painel.style.background = "#fff8fc";
 
   const linha = document.createElement("div");
-linha.style.display = "grid";
-linha.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
-linha.style.gap = "8px";
-  
+  linha.style.display = "grid";
+  linha.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  linha.style.gap = "8px";
+
   function criarCampo(rotuloTexto) {
     const grupo = document.createElement("div");
     const rotulo = elemento("label", rotuloTexto);
+
     rotulo.style.display = "block";
     rotulo.style.fontSize = "12px";
     rotulo.style.marginBottom = "4px";
+
     grupo.appendChild(rotulo);
     return grupo;
   }
 
+  // VALOR PAGO
   const campoValor = criarCampo("Valor pago");
   const inputValor = document.createElement("input");
+
   inputValor.type = "number";
   inputValor.min = "0";
   inputValor.max = (totalCentavos / 100).toFixed(2);
@@ -1640,10 +1644,13 @@ linha.style.gap = "8px";
   inputValor.value = (recebidoCentavos / 100).toFixed(2);
   inputValor.style.width = "100%";
   inputValor.style.boxSizing = "border-box";
+
   campoValor.appendChild(inputValor);
 
+  // FORMA DE PAGAMENTO
   const campoForma = criarCampo("Pagamento");
   const seletorForma = document.createElement("select");
+
   seletorForma.style.width = "100%";
 
   [
@@ -1659,67 +1666,94 @@ linha.style.gap = "8px";
 
   seletorForma.value = pedido.forma_pagamento || "";
   campoForma.appendChild(seletorForma);
-const campoStatus = criarCampo("Status");
 
-const seletorStatus = document.createElement("select");
-seletorStatus.style.width = "100%";
+  // STATUS DO PEDIDO
+  const campoStatus = criarCampo("Status");
+  const seletorStatus = document.createElement("select");
 
-[
-  ["orcamento", "Orçamento"],
-  ["pedido_feito", "Pedido recebido"],
-  ["em_producao", "Em produção"],
-  ["finalizado", "Finalizado"],
-  ["cancelado", "Cancelado"]
-].forEach(([valor, texto]) => {
-  const opcao = elemento("option", texto);
-  opcao.value = valor;
-  seletorStatus.appendChild(opcao);
-});
+  seletorStatus.style.width = "100%";
 
-seletorStatus.value = pedido.status || "pedido_feito";
+  const statusDisponiveis = [
+    ["pedido_recebido", "Pedido recebido"],
+    ["aguardando_pagamento", "Aguardando pagamento"],
+    ["desenvolvimento_arte", "Desenvolvimento da arte"],
+    ["em_producao", "Em produção"],
+    ["pronto_entrega", "Pronto para entrega"],
+    ["finalizado", "Finalizado"],
+    ["cancelado", "Cancelado"]
+  ];
 
-campoStatus.appendChild(seletorStatus);
+  statusDisponiveis.forEach(([valor, texto]) => {
+    const opcao = elemento("option", texto);
+    opcao.value = valor;
+    seletorStatus.appendChild(opcao);
+  });
 
-seletorStatus.addEventListener("change", async () => {
-  const statusAnterior = pedido.status;
-  const novoStatus = seletorStatus.value;
+  // Compatibilidade com os status antigos já salvos
+  const statusAntigo = pedido.status || "pedido_recebido";
 
-  seletorStatus.disabled = true;
-  aviso.textContent = "Salvando status...";
+  const equivalenciaStatus = {
+    pedido_feito: "pedido_recebido",
+    orcamento: "pedido_recebido"
+  };
 
-try {
-  const { error } = await supabaseClient
-    .from("pedidos")
-    .update({ status: novoStatus })
-    .eq("id", pedido.id);
+  const statusExibido =
+    equivalenciaStatus[statusAntigo] || statusAntigo;
 
-  if (error) throw error;
+  seletorStatus.value = statusExibido;
 
-  pedido.status = novoStatus;
-  aviso.textContent = "✓ Status salvo automaticamente";
-  aviso.style.color = "#287a45";
+  campoStatus.appendChild(seletorStatus);
 
-  await atualizarRelatorios();
-
-} catch (erro) {
-  console.error("Erro ao salvar status:", erro);
-  seletorStatus.value = statusAnterior || "pedido_feito";
-  aviso.textContent = "Erro ao salvar status.";
-  aviso.style.color = "#b42318";
-
-} finally {
-  seletorStatus.disabled = false;
-}
-});
-
-linha.append(campoStatus, campoValor, campoForma);
-
+  // AVISO DE SALVAMENTO
   const aviso = elemento("small", "Salvamento automático");
   aviso.style.display = "block";
   aviso.style.marginTop = "7px";
   aviso.style.color = "#287a45";
 
+  // SALVAR STATUS AUTOMATICAMENTE
+  seletorStatus.addEventListener("change", async () => {
+    const statusAnterior = seletorStatus.value;
+    const novoStatus = seletorStatus.value;
+
+    seletorStatus.disabled = true;
+    aviso.textContent = "Salvando status...";
+    aviso.style.color = "#806477";
+
+    try {
+      const { error } = await supabaseClient
+        .from("pedidos")
+        .update({ status: novoStatus })
+        .eq("id", pedido.id);
+
+      if (error) throw error;
+
+      pedido.status = novoStatus;
+
+      aviso.textContent = "✓ Status salvo automaticamente";
+      aviso.style.color = "#287a45";
+
+      await atualizarRelatorios();
+      await atualizarDashboard();
+
+    } catch (erro) {
+      console.error("Erro ao salvar status:", erro);
+
+      seletorStatus.value =
+        equivalenciaStatus[pedido.status] || pedido.status || "pedido_recebido";
+
+      aviso.textContent = "Erro ao salvar status.";
+      aviso.style.color = "#b42318";
+
+    } finally {
+      seletorStatus.disabled = false;
+    }
+  });
+
+  linha.append(campoStatus, campoValor, campoForma);
+
+  // RESUMO TOTAL / PAGO / FALTA
   const resumo = document.createElement("div");
+
   resumo.style.display = "grid";
   resumo.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
   resumo.style.gap = "5px";
@@ -1738,6 +1772,7 @@ linha.append(campoStatus, campoValor, campoForma);
       ["Falta", restante]
     ].forEach(([rotulo, valor]) => {
       const bloco = document.createElement("div");
+
       const nome = elemento("small", rotulo);
       nome.style.display = "block";
       nome.style.color = "#806477";
@@ -1752,6 +1787,7 @@ linha.append(campoStatus, campoValor, campoForma);
 
   atualizarResumo(recebidoCentavos);
 
+  // SALVAR PAGAMENTO AUTOMATICAMENTE
   let salvando = false;
 
   async function salvarAlteracoes() {
@@ -1817,14 +1853,14 @@ linha.append(campoStatus, campoValor, campoForma);
       if (diferencaCentavos !== 0) {
         const { error: erroFinanceiro } = await supabaseClient
           .from("movimentacoes_financeiras")
-         .insert({
-  pedido_id: pedido.id,
-  tipo: diferencaCentavos > 0 ? "entrada" : "saida",
-  descricao: diferencaCentavos > 0
-    ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${novaForma})`
-    : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id}`,
-  valor: Math.abs(diferencaCentavos) / 100
-});
+          .insert({
+            pedido_id: pedido.id,
+            tipo: diferencaCentavos > 0 ? "entrada" : "saida",
+            descricao: diferencaCentavos > 0
+              ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${novaForma})`
+              : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id}`,
+            valor: Math.abs(diferencaCentavos) / 100
+          });
 
         if (erroFinanceiro) {
           console.error("Erro no financeiro:", erroFinanceiro);
@@ -1846,19 +1882,27 @@ linha.append(campoStatus, campoValor, campoForma);
       recebidoCentavos = novoValorCentavos;
       atualizarResumo(recebidoCentavos);
 
+      await carregarFinanceiro();
+      await atualizarDashboard();
+
     } catch (erro) {
       console.error("Erro ao salvar pagamento:", erro);
       aviso.textContent = "Erro ao salvar. Tente novamente.";
       aviso.style.color = "#b42318";
+
     } finally {
       salvando = false;
     }
   }
+
   inputValor.addEventListener("change", salvarAlteracoes);
   seletorForma.addEventListener("change", salvarAlteracoes);
+
   painel.append(linha, aviso, resumo);
+
   return painel;
 }
+
 // ======================================================
 // CARREGAR PEDIDOS
 // ======================================================
