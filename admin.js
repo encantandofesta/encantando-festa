@@ -1,4 +1,3 @@
-
 // ENCANTANDO FESTA - PAINEL ADMINISTRATIVO
 
 const areaLogin = document.getElementById("area-login");
@@ -57,6 +56,16 @@ function inicioSemana() {
 
 function pedidoEhVenda(pedido) {
   return !["orcamento", "cancelado"].includes(pedido.status);
+}
+
+function statusPagamentoPedido(pedido) {
+  const total = Number(pedido.valor_total || 0);
+  const pago = Number(pedido.valor_pago || 0);
+
+  if (total > 0 && pago >= total) return "pago";
+  if (pago > 0) return "parcial";
+
+  return "pendente";
 }
 
 // COMPATIBILIDADE COM KITS ANTIGOS E NOVOS
@@ -997,6 +1006,7 @@ async function listarProdutosAdmin() {
     listaProdutos.appendChild(item);
   });
 }
+
 // FAZER ORÇAMENTO - USO EXCLUSIVO DO PAINEL ADMINISTRATIVO
 
 let temasOrcamento = [];
@@ -1014,6 +1024,7 @@ function normalizarPesquisaOrcamento(texto) {
 }
 
 // CRIAR CAMPO DE PESQUISA
+
 function criarPesquisaOrcamento() {
   if (!seletorProdutoOrcamento) return;
 
@@ -1043,6 +1054,7 @@ function criarPesquisaOrcamento() {
 }
 
 // MOSTRAR PRODUTOS CONFORME A PESQUISA
+
 function mostrarProdutosOrcamento() {
   if (!seletorProdutoOrcamento) return;
 
@@ -1066,7 +1078,6 @@ function mostrarProdutosOrcamento() {
 
   const produtosFiltrados = produtosOrcamento.filter(produto => {
     const nomeProduto = normalizarPesquisaOrcamento(produto.nome);
-
     const produtoCombina = nomeProduto.includes(pesquisa);
 
     const temasDoProduto = vinculosTemasOrcamento
@@ -1116,6 +1127,7 @@ function mostrarProdutosOrcamento() {
 }
 
 // CARREGAR PRODUTOS E TEMAS DO SUPABASE
+
 async function carregarProdutosOrcamento() {
   if (!seletorProdutoOrcamento) return;
 
@@ -1166,6 +1178,7 @@ async function carregarProdutosOrcamento() {
 }
 
 // ESCOLHA DO PRODUTO E OPÇÕES DE KIT
+
 if (seletorProdutoOrcamento) {
   seletorProdutoOrcamento.addEventListener("change", () => {
     const produto = produtosOrcamento.find(
@@ -1208,6 +1221,7 @@ if (seletorProdutoOrcamento) {
     areaKit.hidden = false;
   });
 }
+
 function atualizarOrcamento() {
   const lista = document.getElementById("orcamento-lista-itens");
   const resumo = document.getElementById("orcamento-resumo");
@@ -1549,12 +1563,10 @@ function iniciarMonitoramentoPedidos() {
     monitoramentoPedidos = null;
   }
 
-  // Registra os pedidos existentes para não notificar os antigos.
   idsPedidosConhecidos = new Set(
     pedidosCarregados.map(pedido => String(pedido.id))
   );
 
-  // Consulta o Supabase a cada 15 segundos.
   monitoramentoPedidos = setInterval(() => {
     verificarNovosPedidos();
   }, 15000);
@@ -1590,7 +1602,6 @@ function liberarSomPedidos() {
   }
 }
 
-// O navegador exige uma interação do usuário para liberar o áudio.
 document.addEventListener("click", liberarSomPedidos, { once: true });
 document.addEventListener("keydown", liberarSomPedidos, { once: true });
 
@@ -1711,10 +1722,8 @@ async function verificarNovosPedidos() {
         return;
       }
 
-      // Marca o pedido como conhecido para não repetir o aviso.
       idsPedidosConhecidos.add(id);
 
-      // Orçamentos feitos pelo painel não geram aviso sonoro.
       if (pedido.tema_festa === "Orçamento Encantando Festa") {
         return;
       }
@@ -1722,12 +1731,9 @@ async function verificarNovosPedidos() {
       novosPedidos.push(pedido);
     });
 
-    // Só toca e mostra aviso quando realmente existe pedido novo.
     if (novosPedidos.length > 0) {
       tocarSomNovoPedido();
-
       mostrarNotificacaoNovoPedido(novosPedidos);
-
       await carregarPainel();
     }
 
@@ -1739,10 +1745,7 @@ async function verificarNovosPedidos() {
   }
 }
 
-// CARREGAR PEDIDOS
-
-// CARREGAR PEDIDOS - VISUALIZAÇÃO RESUMIDA
-
+// PEDIDOS E CONTROLE DE PAGAMENTOS
 
 async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
@@ -1760,400 +1763,352 @@ async function carregarPedidos() {
     .order("criado_em", { ascending: false });
 
   if (error) {
+    console.error("Erro ao carregar pedidos:", error);
     area.textContent = "Não foi possível carregar os pedidos.";
-    console.error(error);
     return;
   }
 
   pedidosCarregados = data || [];
-  area.replaceChildren();
 
-  if (!pedidosCarregados.length) {
-    area.textContent = "Ainda não há pedidos.";
-    return;
+  const resultadoMovimentos = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .select("*")
+    .eq("tipo", "entrada")
+    .not("pedido_id", "is", null)
+    .order("data_movimentacao", { ascending: false });
+
+  const movimentos = resultadoMovimentos.error
+    ? []
+    : resultadoMovimentos.data || [];
+
+  if (resultadoMovimentos.error) {
+    console.error(
+      "Erro ao carregar histórico de pagamentos:",
+      resultadoMovimentos.error
+    );
   }
 
-  // RESUMO DE VENDAS E PAGAMENTOS
+  area.replaceChildren();
 
-  const vendasAtivas = pedidosCarregados.filter(p =>
-    p.status !== "cancelado" &&
-    p.status !== "orcamento"
-  );
+  const filtro = document.getElementById("filtro-pagamento-pedidos");
 
-  const totalVendido = vendasAtivas.reduce(
-    (soma, p) => soma + Number(p.valor_total || 0),
-    0
-  );
+  let pedidosExibidos = [...pedidosCarregados];
 
-  const totalRecebido = vendasAtivas.reduce(
-    (soma, p) => soma + Number(p.valor_pago || 0),
-    0
-  );
-
-  const totalAReceber = Math.max(0, totalVendido - totalRecebido);
+  if (filtro && filtro.value) {
+    pedidosExibidos = pedidosExibidos.filter(pedido => {
+      const status = statusPagamentoPedido(pedido);
+      return status === filtro.value;
+    });
+  }
 
   const resumo = document.createElement("div");
-  resumo.className = "produto";
+  resumo.className = "resumo-pedidos";
+
+  const pedidosAtivos = pedidosCarregados.filter(pedido =>
+    pedidoEhVenda(pedido)
+  );
+
+  const totalVendas = pedidosAtivos.reduce(
+    (soma, pedido) => soma + Number(pedido.valor_total || 0),
+    0
+  );
+
+  const totalRecebido = pedidosAtivos.reduce(
+    (soma, pedido) => soma + Number(pedido.valor_pago || 0),
+    0
+  );
+
+  const totalFalta = pedidosAtivos.reduce(
+    (soma, pedido) =>
+      soma + Math.max(
+        0,
+        Number(pedido.valor_total || 0) -
+        Number(pedido.valor_pago || 0)
+      ),
+    0
+  );
 
   resumo.append(
-    elemento("h3", "Resumo dos pedidos"),
-    elemento("p", `Total vendido: ${dinheiro(totalVendido)}`),
-    elemento("p", `Já recebido: ${dinheiro(totalRecebido)}`),
-    elemento("p", `Falta receber: ${dinheiro(totalAReceber)}`)
+    elemento("p", `Vendas: ${dinheiro(totalVendas)}`),
+    elemento("p", `Recebido: ${dinheiro(totalRecebido)}`),
+    elemento("p", `Falta receber: ${dinheiro(totalFalta)}`)
   );
 
   area.appendChild(resumo);
 
-  // FILTRO DE PAGAMENTO
-
-  const filtro = document.createElement("select");
-
-  [
-    ["todos", "Todos os pagamentos"],
-    ["pendente", "Pagamento pendente"],
-    ["parcial", "Pagamento parcial"],
-    ["pago", "Pagamento completo"]
-  ].forEach(([valor, texto]) => {
-    const opcao = elemento("option", texto);
-    opcao.value = valor;
-    filtro.appendChild(opcao);
-  });
-
-  const tituloFiltro = elemento("p", "Filtrar pedidos por pagamento:");
-  area.append(tituloFiltro, filtro);
-
-  const lista = document.createElement("div");
-  area.appendChild(lista);
-
-  function statusPagamento(pedido) {
-    const total = Number(pedido.valor_total || 0);
-    const pago = Number(pedido.valor_pago || 0);
-
-    if (total > 0 && pago >= total) return "pago";
-    if (pago > 0) return "parcial";
-
-    return "pendente";
+  if (!pedidosExibidos.length) {
+    area.appendChild(
+      elemento("p", "Nenhum pedido encontrado.")
+    );
+    return;
   }
 
-  function exibirPedidos() {
-    lista.replaceChildren();
+  pedidosExibidos.forEach(pedido => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto pedido-admin";
+    caixa.style.marginBottom = "15px";
+    caixa.style.padding = "14px";
 
-    const pedidosFiltrados = pedidosCarregados.filter(pedido => {
-      return filtro.value === "todos" ||
-        statusPagamento(pedido) === filtro.value;
-    });
+    const numero = pedido.numero_pedido || pedido.id;
+    const total = Number(pedido.valor_total || 0);
+    const pago = Number(pedido.valor_pago || 0);
+    const falta = Math.max(0, total - pago);
+    const statusPagamento = statusPagamentoPedido(pedido);
 
-    if (!pedidosFiltrados.length) {
-      lista.textContent = "Nenhum pedido encontrado nesse filtro.";
-      return;
+    const titulo = elemento(
+      "h3",
+      `Pedido #${numero} — ${pedido.cliente_nome || "Cliente"}`
+    );
+
+    const informacoes = document.createElement("div");
+
+    informacoes.append(
+      elemento("p", `WhatsApp: ${pedido.cliente_whatsapp || "-"}`),
+      elemento("p", `Data: ${dataBR(pedido.criado_em)}`),
+      elemento("p", `Tema: ${pedido.tema_festa || "-"}`),
+      elemento("p", `Status do pedido: ${pedido.status || "-"}`),
+      elemento("p", `Valor total: ${dinheiro(total)}`),
+      elemento("p", `Valor recebido: ${dinheiro(pago)}`),
+      elemento("p", `Saldo restante: ${dinheiro(falta)}`),
+      elemento(
+        "p",
+        `Pagamento: ${
+          statusPagamento === "pago"
+            ? "PAGO TOTALMENTE"
+            : statusPagamento === "parcial"
+              ? "PAGAMENTO PARCIAL"
+              : "AGUARDANDO PAGAMENTO"
+        }`
+      )
+    );
+
+    const historicoTitulo = elemento("h4", "Histórico de pagamentos");
+
+    const historico = document.createElement("div");
+
+    const movimentosPedido = movimentos.filter(movimento =>
+      String(movimento.pedido_id) === String(pedido.id)
+    );
+
+    if (movimentosPedido.length) {
+      movimentosPedido.forEach(movimento => {
+        historico.appendChild(
+          elemento(
+            "p",
+            `${dataBR(movimento.data_movimentacao)} — ${
+              dinheiro(movimento.valor)
+            } — ${movimento.descricao || "Pagamento recebido"}`
+          )
+        );
+      });
+    } else {
+      historico.appendChild(
+        elemento("p", "Nenhum pagamento registrado no histórico.")
+      );
     }
 
-    pedidosFiltrados.forEach(pedido => {
-      const caixa = document.createElement("div");
-      caixa.className = "produto";
+    const botaoPagamento = elemento("button", "Registrar pagamento");
+    botaoPagamento.type = "button";
 
-      const total = Number(pedido.valor_total || 0);
-      const pago = Number(pedido.valor_pago || 0);
-      const falta = Math.max(0, total - pago);
-      const pagamento = statusPagamento(pedido);
+    botaoPagamento.addEventListener("click", async () => {
+      if (falta <= 0) {
+        alert("Este pedido já está totalmente pago.");
+        return;
+      }
 
-      const nomeStatusPagamento = {
-        pendente: "Pagamento pendente",
-        parcial: "Pagamento parcial",
-        pago: "Pagamento completo"
-      };
-
-      caixa.append(
-        elemento(
-          "h3",
-          `Pedido #${pedido.numero_pedido || pedido.id}`
-        ),
-        elemento(
-          "p",
-          `Cliente: ${pedido.cliente_nome || "Não informado"}`
-        ),
-        elemento(
-          "p",
-          `Data: ${dataBR(pedido.criado_em)}`
-        ),
-        elemento(
-          "h3",
-          `Total do pedido: ${dinheiro(total)}`
-        ),
-        elemento(
-          "p",
-          `Valor recebido: ${dinheiro(pago)}`
-        ),
-        elemento(
-          "p",
-          `Falta receber: ${dinheiro(falta)}`
-        ),
-        elemento(
-          "p",
-          `Pagamento: ${nomeStatusPagamento[pagamento]}`
-        )
+      const valorDigitado = prompt(
+        `Valor que a cliente pagou agora:\nSaldo restante: ${dinheiro(falta)}`,
+        falta.toFixed(2)
       );
 
-      // STATUS DE PRODUÇÃO
+      if (valorDigitado === null) return;
 
-      const seletor = document.createElement("select");
-
-      [
-        ["orcamento", "Orçamento"],
-        ["pedido_feito", "Pedido recebido"],
-        ["em_producao", "Em produção"],
-        ["finalizado", "Finalizado"],
-        ["cancelado", "Cancelado"]
-      ].forEach(([valor, texto]) => {
-        const opcao = elemento("option", texto);
-        opcao.value = valor;
-        seletor.appendChild(opcao);
-      });
-
-      seletor.value = pedido.status || "pedido_feito";
-
-      seletor.addEventListener("change", async () => {
-        const statusAnterior = pedido.status;
-
-        const { error } = await supabaseClient
-          .from("pedidos")
-          .update({ status: seletor.value })
-          .eq("id", pedido.id);
-
-        if (error) {
-          alert("Não foi possível atualizar o pedido.");
-          console.error(error);
-          seletor.value = statusAnterior || "pedido_feito";
-          return;
-        }
-
-        pedido.status = seletor.value;
-
-        await carregarPedidos();
-      });
-
-      caixa.appendChild(seletor);
-
-      // REGISTRAR NOVO PAGAMENTO
-
-      const registrarPagamento = elemento(
-        "button",
-        "Registrar pagamento"
+      const valorRecebido = Number(
+        valorDigitado.replace(",", ".")
       );
 
-      registrarPagamento.type = "button";
-      registrarPagamento.disabled =
-        falta <= 0 || pedido.status === "cancelado";
+      if (
+        !Number.isFinite(valorRecebido) ||
+        valorRecebido <= 0 ||
+        valorRecebido > falta
+      ) {
+        alert("Informe um valor válido, maior que zero e até o saldo restante.");
+        return;
+      }
 
-      registrarPagamento.addEventListener("click", async () => {
-        const valorAnterior = Number(pedido.valor_pago || 0);
-        const saldoAnterior = Math.max(0, total - valorAnterior);
+      const forma = prompt(
+        "Forma de pagamento (Pix, cartão, dinheiro etc.):",
+        "Pix"
+      );
 
-        if (saldoAnterior <= 0) {
-          alert("Este pedido já está totalmente pago.");
-          return;
-        }
+      if (forma === null) return;
 
-        const respostaValor = prompt(
-          `Pedido #${pedido.numero_pedido || pedido.id}\n\n` +
-          `Total: ${dinheiro(total)}\n` +
-          `Já recebido: ${dinheiro(valorAnterior)}\n` +
-          `Falta receber: ${dinheiro(saldoAnterior)}\n\n` +
-          "Digite o valor desta parcela:",
-          saldoAnterior.toFixed(2)
-        );
+      const novoValorPago = pago + valorRecebido;
+      const novoStatusPagamento =
+        novoValorPago >= total ? "pago" : "parcial";
 
-        if (respostaValor === null) return;
+      const { error: erroPedido } = await supabaseClient
+        .from("pedidos")
+        .update({
+          valor_pago: novoValorPago,
+          status_pagamento: novoStatusPagamento,
+          forma_pagamento: forma.trim() || "Não informado"
+        })
+        .eq("id", pedido.id);
 
-        const valorParcela = Number(
-          respostaValor.trim().replace(",", ".")
-        );
+      if (erroPedido) {
+        console.error(erroPedido);
+        alert("Não foi possível atualizar o pagamento do pedido.");
+        return;
+      }
 
-        if (
-          !Number.isFinite(valorParcela) ||
-          valorParcela <= 0 ||
-          valorParcela > saldoAnterior
-        ) {
-          alert("Informe um valor válido, maior que zero e não superior ao saldo restante.");
-          return;
-        }
+      const { error: erroMovimento } = await supabaseClient
+        .from("movimentacoes_financeiras")
+        .insert({
+          tipo: "entrada",
+          descricao: `Pagamento do pedido #${numero}`,
+          valor: valorRecebido,
+          pedido_id: pedido.id,
+          data_movimentacao: new Date().toISOString()
+        });
 
-        const formaPagamento = prompt(
-          "Informe a forma de pagamento:\n\n" +
-          "Pix\n" +
-          "Dinheiro\n" +
-          "Cartão",
-          "Pix"
-        );
+      if (erroMovimento) {
+        console.error(erroMovimento);
 
-        if (!formaPagamento || !formaPagamento.trim()) {
-          alert("Informe a forma de pagamento.");
-          return;
-        }
-
-        const novoValorPago = valorAnterior + valorParcela;
-
-        const novoStatusPagamento =
-          novoValorPago >= total ? "pago" : "parcial";
-
-        registrarPagamento.disabled = true;
-        registrarPagamento.textContent = "Registrando...";
-
-        // ATUALIZA O PEDIDO
-
-        const { error: erroPedido } = await supabaseClient
+        await supabaseClient
           .from("pedidos")
           .update({
-            valor_pago: novoValorPago,
-            status_pagamento: novoStatusPagamento,
-            forma_pagamento: formaPagamento.trim()
+            valor_pago: pago,
+            status_pagamento: statusPagamentoPedido(pedido)
           })
           .eq("id", pedido.id);
 
-        if (erroPedido) {
-          console.error(erroPedido);
-          alert("Não foi possível atualizar o pagamento do pedido.");
-          registrarPagamento.disabled = false;
-          registrarPagamento.textContent = "Registrar pagamento";
-          return;
-        }
-
-        // REGISTRA A ENTRADA VINCULADA AO PEDIDO
-
-        const { error: erroFinanceiro } = await supabaseClient
-          .from("movimentacoes_financeiras")
-          .insert({
-            tipo: "entrada",
-            descricao:
-              `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${formaPagamento.trim()})`,
-            valor: valorParcela,
-            pedido_id: pedido.id
-          });
-
-        if (erroFinanceiro) {
-          console.error(erroFinanceiro);
-
-          // RESTAURA O PEDIDO SE O LANÇAMENTO FINANCEIRO FALHAR
-
-          const { error: erroRestauracao } = await supabaseClient
-            .from("pedidos")
-            .update({
-              valor_pago: valorAnterior,
-              status_pagamento: pedido.status_pagamento || "pendente",
-              forma_pagamento: pedido.forma_pagamento || null
-            })
-            .eq("id", pedido.id);
-
-          if (erroRestauracao) {
-            console.error("Erro ao restaurar pagamento:", erroRestauracao);
-            alert(
-              "O lançamento financeiro falhou e não foi possível restaurar automaticamente o pedido. Confira os dados antes de tentar novamente."
-            );
-          } else {
-            alert(
-              "O pagamento não foi registrado no financeiro. O pedido foi restaurado. Tente novamente."
-            );
-          }
-
-          registrarPagamento.disabled = false;
-          registrarPagamento.textContent = "Registrar pagamento";
-          return;
-        }
-
         alert(
-          `Pagamento registrado!\n\n` +
-          `Recebido agora: ${dinheiro(valorParcela)}\n` +
-          `Total recebido: ${dinheiro(novoValorPago)}\n` +
-          `Saldo restante: ${dinheiro(Math.max(0, total - novoValorPago))}`
+          "O pagamento não foi registrado no financeiro. Confira a tabela movimentacoes_financeiras."
         );
+        return;
+      }
 
-        await carregarPainel();
-      });
-
-      caixa.appendChild(registrarPagamento);
-
-      // EXCLUIR PEDIDO
-
-      const excluirPedido = elemento("button", "Excluir pedido");
-      excluirPedido.type = "button";
-
-      excluirPedido.addEventListener("click", async () => {
-        const confirmar = confirm(
-          `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
-        );
-
-        if (!confirmar) return;
-
-        excluirPedido.disabled = true;
-        excluirPedido.textContent = "Excluindo...";
-
-        const { error } = await supabaseClient
-          .from("pedidos")
-          .delete()
-          .eq("id", pedido.id);
-
-        if (error) {
-          console.error("Erro ao excluir pedido:", error);
-          alert("Não foi possível excluir o pedido.");
-          excluirPedido.disabled = false;
-          excluirPedido.textContent = "Excluir pedido";
-          return;
-        }
-
-        alert("Pedido excluído com sucesso!");
-
-        await carregarPainel();
-      });
-
-      // GERAR PDF
-
-      const pdf = elemento("button", "Gerar PDF");
-      pdf.type = "button";
-
-      pdf.addEventListener("click", () => gerarPDF(pedido));
-
-      // ENVIAR PELO WHATSAPP
-
-      const zap = elemento("button", "Enviar pelo WhatsApp");
-      zap.type = "button";
-
-      zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
-
-      caixa.append(
-        excluirPedido,
-        pdf,
-        zap
+      alert(
+        novoStatusPagamento === "pago"
+          ? "Pedido totalmente pago! 🎉"
+          : `Pagamento registrado! Ainda falta ${dinheiro(total - novoValorPago)}.`
       );
 
-      lista.appendChild(caixa);
+      await carregarPainel();
     });
+
+    const seletorStatus = document.createElement("select");
+
+    [
+      ["pedido_feito", "Pedido feito"],
+      ["em_producao", "Em produção"],
+      ["finalizado", "Finalizado"],
+      ["cancelado", "Cancelado"]
+    ].forEach(([valor, texto]) => {
+      const opcao = elemento("option", texto);
+      opcao.value = valor;
+      seletorStatus.appendChild(opcao);
+    });
+
+    seletorStatus.value = pedido.status || "pedido_feito";
+
+    const salvarStatus = elemento("button", "Atualizar status");
+    salvarStatus.type = "button";
+
+    salvarStatus.addEventListener("click", async () => {
+      const { error } = await supabaseClient
+        .from("pedidos")
+        .update({ status: seletorStatus.value })
+        .eq("id", pedido.id);
+
+      if (error) {
+        console.error(error);
+        alert("Não foi possível atualizar o status.");
+        return;
+      }
+
+      alert("Status do pedido atualizado.");
+      await carregarPainel();
+    });
+
+    const botaoWhatsApp = elemento("button", "Falar com a cliente no WhatsApp");
+    botaoWhatsApp.type = "button";
+
+    botaoWhatsApp.addEventListener("click", () => {
+      const telefone = String(pedido.cliente_whatsapp || "")
+        .replace(/\D/g, "");
+
+      if (!telefone) {
+        alert("Este pedido não possui WhatsApp cadastrado.");
+        return;
+      }
+
+      const numeroWhatsApp = telefone.startsWith("55")
+        ? telefone
+        : `55${telefone}`;
+
+      const mensagem =
+        `Olá, ${pedido.cliente_nome || "tudo bem"}! ` +
+        `Estou entrando em contato sobre o pedido #${numero}.`;
+
+      window.open(
+        `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(mensagem)}`,
+        "_blank"
+      );
+    });
+
+    caixa.append(
+      titulo,
+      informacoes,
+      historicoTitulo,
+      historico,
+      botaoPagamento,
+      elemento("p", "Alterar andamento do pedido:"),
+      seletorStatus,
+      salvarStatus,
+      botaoWhatsApp
+    );
+
+    area.appendChild(caixa);
+  });
+}
+
+const filtroPagamentoPedidos = document.getElementById(
+  "filtro-pagamento-pedidos"
+);
+
+if (filtroPagamentoPedidos) {
+  filtroPagamentoPedidos.addEventListener("change", carregarPedidos);
+}
+
+// CLIENTES
+
+async function carregarClientes() {
+  const area = document.getElementById("lista-clientes");
+
+  if (!area) {
+    console.warn("Elemento #lista-clientes não encontrado.");
+    return;
   }
 
-  filtro.addEventListener("change", exibirPedidos);
+  area.textContent = "Carregando clientes...";
 
-  exibirPedidos();
-
-  await atualizarDashboard();
-  await atualizarRelatorios();
-}
-async function carregarClientes() {
   const { data, error } = await supabaseClient
     .from("clientes")
     .select("*")
     .order("criado_em", { ascending: false });
 
   if (error) {
-    area.textContent =
-      "Não foi possível carregar os clientes.";
-
-    console.error(error);
+    console.error("Erro ao carregar clientes:", error);
+    area.textContent = "Não foi possível carregar os clientes.";
     return;
   }
 
   area.replaceChildren();
 
   if (!data || !data.length) {
-    area.textContent = "Ainda não há clientes cadastrados.";
+    area.textContent = "Ainda não há clientes cadastradas.";
     return;
   }
 
@@ -2162,385 +2117,488 @@ async function carregarClientes() {
     caixa.className = "produto";
 
     caixa.append(
-      elemento("h3", cliente.nome),
-      elemento("p", `WhatsApp: ${cliente.whatsapp}`),
+      elemento("h3", cliente.nome || "Cliente"),
+      elemento("p", `WhatsApp: ${cliente.whatsapp || "-"}`),
       elemento("p", `Cadastro: ${dataBR(cliente.criado_em)}`)
     );
 
-    const historico = pedidosCarregados.filter(p =>
-      p.cliente_whatsapp === cliente.whatsapp
-    );
-
-    caixa.appendChild(elemento(
-      "p",
-      `Pedidos registrados: ${historico.length}`
-    ));
-
-    const zap = elemento("button", "Conversar no WhatsApp");
-    zap.type = "button";
-
-    zap.addEventListener("click", () => {
-      const numero = String(cliente.whatsapp).replace(/\D/g, "");
-      window.open(`https://wa.me/${numero}`, "_blank");
-    });
-
-    caixa.appendChild(zap);
     area.appendChild(caixa);
   });
 }
 
+// FINANCEIRO
+
 async function carregarFinanceiro() {
-  const area = document.getElementById("resumo-financeiro");
+  const area = document.getElementById("lista-financeiro");
+
+  const resultado = await supabaseClient
+    .from("movimentacoes_financeiras")
+    .select("*")
+    .order("data_movimentacao", { ascending: false });
+
+  if (resultado.error) {
+    console.error("Erro ao carregar financeiro:", resultado.error);
+
+    if (area) {
+      area.textContent = "Não foi possível carregar o financeiro.";
+    }
+
+    return;
+  }
+
+  const movimentos = resultado.data || [];
+
+  const entradas = movimentos
+    .filter(item => item.tipo === "entrada")
+    .reduce((soma, item) => soma + Number(item.valor || 0), 0);
+
+  const saidas = movimentos
+    .filter(item => item.tipo === "saida")
+    .reduce((soma, item) => soma + Number(item.valor || 0), 0);
+
+  const saldo = entradas - saidas;
+
+  const resumo = document.getElementById("resumo-financeiro");
+
+  if (resumo) {
+    resumo.replaceChildren(
+      elemento("p", `Total recebido: ${dinheiro(entradas)}`),
+      elemento("p", `Total de despesas: ${dinheiro(saidas)}`),
+      elemento("h3", `Saldo financeiro: ${dinheiro(saldo)}`)
+    );
+  }
 
   if (!area) return;
 
   area.replaceChildren();
 
-  const formulario = document.createElement("form");
+  if (!movimentos.length) {
+    area.textContent = "Nenhuma movimentação financeira registrada.";
+  } else {
+    movimentos.forEach(movimento => {
+      const caixa = document.createElement("div");
+      caixa.className = "produto";
 
-  formulario.innerHTML = `
-    <h3>Registrar movimentação</h3>
-    <label>Tipo</label>
-    <select id="financeiro-tipo">
-      <option value="entrada">Entrada</option>
-      <option value="saida">Saída / Despesa</option>
-    </select>
-    <label>Descrição</label>
-    <input id="financeiro-descricao" required>
-    <label>Valor (R$)</label>
-    <input id="financeiro-valor" type="number" min="0.01" step="0.01" required>
-    <button type="submit">Salvar movimentação</button>
-  `;
+      const tipo = movimento.tipo === "entrada"
+        ? "ENTRADA"
+        : "SAÍDA";
 
-  formulario.addEventListener("submit", async event => {
+      caixa.append(
+        elemento("strong", `${tipo}: ${dinheiro(movimento.valor)}`),
+        elemento("p", movimento.descricao || "Sem descrição"),
+        elemento("p", `Data: ${dataBR(movimento.data_movimentacao)}`)
+      );
+
+      if (movimento.pedido_id) {
+        caixa.appendChild(
+          elemento("p", `Vinculado ao pedido #${movimento.pedido_id}`)
+        );
+      }
+
+      area.appendChild(caixa);
+    });
+  }
+}
+
+// CADASTRAR ENTRADA OU DESPESA MANUAL
+
+const formularioFinanceiro = document.getElementById("form-financeiro");
+
+if (formularioFinanceiro) {
+  formularioFinanceiro.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const tipo = formulario.querySelector("#financeiro-tipo").value;
-    const descricao = formulario.querySelector("#financeiro-descricao").value.trim();
-    const valor = Number(formulario.querySelector("#financeiro-valor").value);
+    const tipo = document.getElementById("tipo-movimentacao").value;
+    const descricao = document
+      .getElementById("descricao-movimentacao")
+      .value.trim();
 
-    if (!descricao || !Number.isFinite(valor) || valor <= 0) return;
+    const valor = Number(
+      document.getElementById("valor-movimentacao").value
+    );
 
-    const { error } = await supabaseClient
-      .from("movimentacoes_financeiras")
-      .insert({ tipo, descricao, valor });
-
-    if (error) {
-      alert("Não foi possível salvar a movimentação.");
-      console.error(error);
+    if (!descricao || !Number.isFinite(valor) || valor <= 0) {
+      alert("Informe uma descrição e um valor válido.");
       return;
     }
 
-    await carregarFinanceiro();
-    await atualizarDashboard();
-  });
+    const { error } = await supabaseClient
+      .from("movimentacoes_financeiras")
+      .insert({
+        tipo,
+        descricao,
+        valor,
+        data_movimentacao: new Date().toISOString()
+      });
 
-  area.appendChild(formulario);
+    if (error) {
+      console.error(error);
+      alert("Não foi possível registrar a movimentação.");
+      return;
+    }
 
-  const { data, error } = await supabaseClient
-    .from("movimentacoes_financeiras")
-    .select("*")
-    .order("data_movimentacao", { ascending: false });
+    alert("Movimentação registrada com sucesso!");
 
-  if (error) {
-    area.appendChild(elemento(
-      "p",
-      "Não foi possível consultar o financeiro."
-    ));
+    formularioFinanceiro.reset();
 
-    console.error(error);
-    return;
-  }
-
-  let entradas = 0;
-  let saidas = 0;
-
-  (data || []).forEach(mov => {
-    if (mov.tipo === "entrada") entradas += Number(mov.valor);
-    if (mov.tipo === "saida") saidas += Number(mov.valor);
-  });
-
-  area.append(
-    elemento("h3", `Entradas: ${dinheiro(entradas)}`),
-    elemento("h3", `Despesas: ${dinheiro(saidas)}`),
-    elemento("h2", `Saldo: ${dinheiro(entradas - saidas)}`)
-  );
-
-  (data || []).forEach(mov => {
-    area.appendChild(elemento(
-      "p",
-      `${dataBR(mov.data_movimentacao)} — ${mov.tipo} — ${mov.descricao}: ${dinheiro(mov.valor)}`
-    ));
+    await carregarPainel();
   });
 }
+
+// VISITAS DA LOJA
 
 async function carregarVisitas() {
-  const area = document.getElementById("resumo-visitas");
+  const area = document.getElementById("total-visitas");
 
-  if (!area) return;
-
-  const { data, error } = await supabaseClient
+  const { count, error } = await supabaseClient
     .from("visitas_loja")
-    .select("id,pagina,produto_id,visitado_em");
+    .select("*", { count: "exact", head: true });
 
   if (error) {
-    area.textContent =
-      "Não foi possível consultar as visitas.";
-
-    console.error(error);
+    console.error("Erro ao carregar visitas:", error);
+    if (area) area.textContent = "Não disponível";
     return;
   }
 
-  const visitas = data || [];
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  const totalHoje = visitas.filter(v =>
-    new Date(v.visitado_em) >= hoje
-  ).length;
-
-  area.replaceChildren(
-    elemento("h3", `Visitas registradas: ${visitas.length}`),
-    elemento("p", `Visitas hoje: ${totalHoje}`),
-    elemento(
-      "p",
-      "Os dados mostram acessos registrados, não a identidade de visitantes anônimos."
-    )
-  );
+  if (area) {
+    area.textContent = String(count || 0);
+  }
 }
 
-// INDICADORES E RELATÓRIOS
+// DASHBOARD
 
 async function atualizarDashboard() {
-  const area = document.getElementById("resumo-dashboard");
+  const agora = new Date();
 
-  if (!area) {
-    console.warn("Elemento #resumo-dashboard não encontrado no admin.html.");
-    return;
-  }
+  const hoje = new Date(agora);
+  hoje.setHours(0, 0, 0, 0);
+
+  const semana = inicioSemana();
+
+  const inicioMes = new Date(
+    agora.getFullYear(),
+    agora.getMonth(),
+    1
+  );
 
   const { data, error } = await supabaseClient
     .from("movimentacoes_financeiras")
-    .select("tipo,valor,data_movimentacao");
+    .select("*");
 
   if (error) {
-    console.error("Erro ao atualizar o resumo:", error);
-    area.textContent = "Não foi possível atualizar o resumo da loja.";
+    console.error("Erro ao atualizar dashboard:", error);
     return;
   }
 
-  const movimentacoes = data || [];
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
+  const movimentos = data || [];
 
-  const semana = inicioSemana();
-  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const entradas = movimentos.filter(item => item.tipo === "entrada");
+  const saidas = movimentos.filter(item => item.tipo === "saida");
 
-  const entradas = movimentacoes.filter(m => m.tipo === "entrada");
+  function somarPeriodo(lista, inicio) {
+    return lista
+      .filter(item => new Date(item.data_movimentacao) >= inicio)
+      .reduce((soma, item) => soma + Number(item.valor || 0), 0);
+  }
 
-  const somar = lista => lista.reduce(
-    (soma, item) => soma + Number(item.valor),
-    0
-  );
+  const entradasHoje = somarPeriodo(entradas, hoje);
+  const entradasSemana = somarPeriodo(entradas, semana);
+  const entradasMes = somarPeriodo(entradas, inicioMes);
+  const saidasMes = somarPeriodo(saidas, inicioMes);
 
-  const entradasHoje = somar(entradas.filter(m =>
-    new Date(m.data_movimentacao) >= hoje
-  ));
-
-  const entradasSemana = somar(entradas.filter(m =>
-    new Date(m.data_movimentacao) >= semana
-  ));
-
-  const entradasMes = somar(entradas.filter(m =>
-    new Date(m.data_movimentacao) >= mes
-  ));
-
-  const pedidosAbertos = pedidosCarregados.filter(p =>
-    ["pedido_feito", "em_producao"].includes(p.status)
+  const pedidosAndamento = pedidosCarregados.filter(pedido =>
+    ["pedido_feito", "em_producao"].includes(pedido.status)
   ).length;
 
-  area.replaceChildren(
-    elemento("h3", `Pedidos em andamento: ${pedidosAbertos}`),
-    elemento("h3", `Entradas hoje: ${dinheiro(entradasHoje)}`),
-    elemento("h3", `Entradas nesta semana: ${dinheiro(entradasSemana)}`),
-    elemento("h3", `Entradas neste mês: ${dinheiro(entradasMes)}`)
+  const atualizarTexto = (id, valor) => {
+    const campo = document.getElementById(id);
+    if (campo) campo.textContent = valor;
+  };
+
+  atualizarTexto("entradas-hoje", dinheiro(entradasHoje));
+  atualizarTexto("entradas-semana", dinheiro(entradasSemana));
+  atualizarTexto("entradas-mes", dinheiro(entradasMes));
+  atualizarTexto("saidas-mes", dinheiro(saidasMes));
+  atualizarTexto("pedidos-andamento", String(pedidosAndamento));
+  atualizarTexto(
+    "saldo-mes",
+    dinheiro(entradasMes - saidasMes)
   );
 }
+
+// RELATÓRIOS MENSAIS
 
 async function atualizarRelatorios() {
-  const area = document.getElementById("relatorio-vendas");
+  const area = document.getElementById("relatorio-mensal");
 
-  if (!area) {
-    console.warn("Elemento #relatorio-vendas não encontrado no admin.html.");
-    return;
+  const [resultadoPedidos, resultadoMovimentos] = await Promise.all([
+    supabaseClient
+      .from("pedidos")
+      .select("id,valor_total,valor_pago,status,criado_em"),
+
+    supabaseClient
+      .from("movimentacoes_financeiras")
+      .select("tipo,valor,data_movimentacao")
+  ]);
+
+  if (resultadoPedidos.error) {
+    console.error("Erro ao consultar pedidos para relatório:", resultadoPedidos.error);
   }
 
-  const vendas = pedidosCarregados.filter(pedidoEhVenda);
-
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  const semana = inicioSemana();
-  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-
-  const contar = lista => lista.length;
-
-  area.replaceChildren(
-    elemento("h3", `Pedidos registrados: ${vendas.length}`),
-    elemento("p", `Pedidos hoje: ${contar(vendas.filter(p => new Date(p.criado_em) >= hoje))}`),
-    elemento("p", `Pedidos nesta semana: ${contar(vendas.filter(p => new Date(p.criado_em) >= semana))}`),
-    elemento("p", `Pedidos neste mês: ${contar(vendas.filter(p => new Date(p.criado_em) >= mes))}`),
-    elemento("p", "Orçamentos e cancelamentos não são contados como vendas.")
-  );
-}
-
-// WHATSAPP E PDF
-
-function enviarPedidoWhatsApp(pedido) {
-  const produtos = Array.isArray(pedido.produtos)
-    ? pedido.produtos.map(item =>
-        `${item.nome || item.produto || "Produto"} - Quantidade: ${item.quantidade || 1}`
-      ).join("\n")
-    : JSON.stringify(pedido.produtos || []);
-
-  const mensagem =
-`Olá, ${pedido.cliente_nome || "cliente"}!
-Sobre seu pedido na Encantando Festa:
-
-Pedido: #${pedido.numero_pedido || pedido.id}
-Tema: ${pedido.tema_festa || "-"}
-Nome da criança: ${pedido.nome_crianca || "-"}
-Idade: ${pedido.idade_crianca || "-"}
-
-Produtos:
-${produtos}
-
-Valor: ${dinheiro(pedido.valor_total)}
-Status: ${pedido.status}`;
-
-  const url =
-    `https://wa.me/${WHATSAPP_LOJA}?text=${encodeURIComponent(mensagem)}`;
-
-  window.open(url, "_blank");
-}
-
-function gerarPDF(pedido) {
-  const produtos = Array.isArray(pedido.produtos)
-    ? pedido.produtos.map(item => `
-        <tr>
-          <td>${escaparHTML(item.nome || item.produto || "Produto")}</td>
-          <td>${escaparHTML(item.quantidade || 1)}</td>
-          <td>${escaparHTML(item.preco ?? "")}</td>
-        </tr>
-      `).join("\n")
-    : `<tr><td colspan="3">${escaparHTML(JSON.stringify(pedido.produtos || []))}</td></tr>`;
-
-  const janela = window.open("", "_blank");
-
-  if (!janela) {
-    alert("Permita janelas pop-up para gerar o PDF.");
-    return;
+  if (resultadoMovimentos.error) {
+    console.error("Erro ao consultar financeiro para relatório:", resultadoMovimentos.error);
   }
 
-  janela.document.write(`
-    <!DOCTYPE html>
-    <html lang="pt-BR">
-    <head>
-      <meta charset="UTF-8">
-      <title>Pedido Encantando Festa</title>
-      <style>
-        body { font-family: Arial; padding: 30px; color: #633d59; }
-        h1 { color: #c76ba8; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        td, th { border: 1px solid #ddd; padding: 10px; text-align: left; }
-        .total { font-size: 22px; font-weight: bold; margin-top: 25px; }
-      </style>
-    </head>
-    <body>
-      <h1>🎀 Encantando Festa</h1>
-      <h2>Comprovante do pedido #${escaparHTML(pedido.numero_pedido || pedido.id)}</h2>
-      <p><strong>Cliente:</strong> ${escaparHTML(pedido.cliente_nome)}</p>
-      <p><strong>WhatsApp:</strong> ${escaparHTML(pedido.cliente_whatsapp)}</p>
-      <p><strong>Data:</strong> ${dataBR(pedido.criado_em)}</p>
-      <p><strong>Tema:</strong> ${escaparHTML(pedido.tema_festa)}</p>
-      <p><strong>Criança:</strong> ${escaparHTML(pedido.nome_crianca)}</p>
-      <p><strong>Idade:</strong> ${escaparHTML(pedido.idade_crianca)}</p>
-      <table>
-        <thead><tr><th>Produto</th><th>Quantidade</th><th>Preço</th></tr></thead>
-        <tbody>${produtos}</tbody>
-      </table>
-      <p class="total">Total: ${dinheiro(pedido.valor_total)}</p>
-      <p><strong>Status:</strong> ${escaparHTML(pedido.status)}</p>
-      <p><strong>Observações:</strong> ${escaparHTML(pedido.observacoes)}</p>
-      <script>window.onload = () => window.print();<\/script>
-    </body>
-    </html>
-  `);
+  const pedidos = resultadoPedidos.data || [];
+  const movimentos = resultadoMovimentos.data || [];
 
-  janela.document.close();
-}
+  const meses = new Map();
 
-// NAVEGAÇÃO DO PAINEL
+  function chaveMes(data) {
+    const dataObj = new Date(data);
 
-function mostrarSecaoAdmin(id) {
-  const secoes = [
-    "inicio-admin",
-    "produtos-admin",
-    "temas-admin",
-    "orcamento-admin",
-    "pedidos-admin",
-    "clientes-admin",
-    "financeiro-admin",
-    "relatorios-admin",
-    "visitas-admin"
-  ];
+    if (Number.isNaN(dataObj.getTime())) return null;
 
-  secoes.forEach(secao => {
-    const elementoSecao = document.getElementById(secao);
+    return `${dataObj.getFullYear()}-${String(
+      dataObj.getMonth() + 1
+    ).padStart(2, "0")}`;
+  }
 
-    if (elementoSecao) {
-      elementoSecao.hidden = secao !== id;
+  function nomeMes(chave) {
+    const [ano, mes] = chave.split("-");
+    const data = new Date(Number(ano), Number(mes) - 1, 1);
+
+    return data.toLocaleDateString("pt-BR", {
+      month: "long",
+      year: "numeric"
+    });
+  }
+
+  function garantirMes(chave) {
+    if (!meses.has(chave)) {
+      meses.set(chave, {
+        vendas: 0,
+        recebido: 0,
+        despesas: 0,
+        pedidos: 0
+      });
+    }
+
+    return meses.get(chave);
+  }
+
+  pedidos
+    .filter(pedido => pedidoEhVenda(pedido))
+    .forEach(pedido => {
+      const chave = chaveMes(pedido.criado_em);
+      if (!chave) return;
+
+      const mes = garantirMes(chave);
+
+      mes.vendas += Number(pedido.valor_total || 0);
+      mes.pedidos += 1;
+    });
+
+  movimentos.forEach(movimento => {
+    const chave = chaveMes(movimento.data_movimentacao);
+    if (!chave) return;
+
+    const mes = garantirMes(chave);
+
+    if (movimento.tipo === "entrada") {
+      mes.recebido += Number(movimento.valor || 0);
+    } else if (movimento.tipo === "saida") {
+      mes.despesas += Number(movimento.valor || 0);
     }
   });
 
-  document.querySelectorAll(".menu a").forEach(link => {
-    link.style.fontWeight =
-      link.getAttribute("href") === `#${id}` ? "bold" : "normal";
+  const mesesOrdenados = [...meses.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]));
+
+  if (!area) {
+    console.warn("Elemento #relatorio-mensal não encontrado.");
+    return;
+  }
+
+  area.replaceChildren();
+
+  if (!mesesOrdenados.length) {
+    area.textContent = "Ainda não há dados para gerar relatórios.";
+    return;
+  }
+
+  const titulo = elemento("h3", "Relatório de faturamento por mês");
+  area.appendChild(titulo);
+
+  mesesOrdenados.forEach(([chave, dados]) => {
+    const saldo = dados.recebido - dados.despesas;
+    const faltaReceber = Math.max(0, dados.vendas - dados.recebido);
+
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+    caixa.style.marginBottom = "12px";
+
+    caixa.append(
+      elemento("h4", nomeMes(chave)),
+      elemento("p", `Pedidos registrados: ${dados.pedidos}`),
+      elemento("p", `Faturamento em vendas: ${dinheiro(dados.vendas)}`),
+      elemento("p", `Dinheiro recebido: ${dinheiro(dados.recebido)}`),
+      elemento("p", `Despesas: ${dinheiro(dados.despesas)}`),
+      elemento("p", `Saldo recebido menos despesas: ${dinheiro(saldo)}`),
+      elemento("p", `Vendas ainda não recebidas: ${dinheiro(faltaReceber)}`)
+    );
+
+    area.appendChild(caixa);
   });
 
-  if (id === "orcamento-admin") {
-    carregarProdutosOrcamento();
-    atualizarOrcamento();
-  }
+  const maiorFaturamento = [...mesesOrdenados]
+    .sort((a, b) => b[1].vendas - a[1].vendas)[0];
+
+  const maiorDespesa = [...mesesOrdenados]
+    .sort((a, b) => b[1].despesas - a[1].despesas)[0];
+
+  const comparativo = document.createElement("div");
+  comparativo.className = "produto";
+
+  comparativo.append(
+    elemento(
+      "h3",
+      "Comparativo dos meses"
+    ),
+    elemento(
+      "p",
+      `Maior faturamento: ${nomeMes(maiorFaturamento[0])} — ${dinheiro(maiorFaturamento[1].vendas)}`
+    ),
+    elemento(
+      "p",
+      `Maior despesa: ${nomeMes(maiorDespesa[0])} — ${dinheiro(maiorDespesa[1].despesas)}`
+    )
+  );
+
+  area.prepend(comparativo);
 }
 
-document.querySelectorAll(".menu a").forEach(link => {
-  link.addEventListener("click", event => {
-    event.preventDefault();
+// ATUALIZAR O PAINEL COMPLETO
 
-    const id = link.getAttribute("href").replace("#", "");
+async function atualizarPainelCompleto() {
+  await carregarPainel();
+  await atualizarDashboard();
+  await atualizarRelatorios();
+}
 
-    mostrarSecaoAdmin(id);
-    history.replaceState(null, "", `#${id}`);
+// WHATSAPP E PDF DOS PEDIDOS
+
+function abrirWhatsAppPedido(pedido) {
+  const telefone = String(pedido.cliente_whatsapp || "")
+    .replace(/\D/g, "");
+
+  if (!telefone) {
+    alert("Este pedido não possui WhatsApp cadastrado.");
+    return;
+  }
+
+  const numero = telefone.startsWith("55")
+    ? telefone
+    : `55${telefone}`;
+
+  const mensagem =
+    `Olá, ${pedido.cliente_nome || "tudo bem"}! ` +
+    `Estou entrando em contato sobre seu pedido na Encantando Festa.`;
+
+  window.open(
+    `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`,
+    "_blank"
+  );
+}
+
+function gerarPDFPedido(pedido) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert("A biblioteca de PDF não está carregada nesta página.");
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF();
+
+  const total = Number(pedido.valor_total || 0);
+  const pago = Number(pedido.valor_pago || 0);
+  const falta = Math.max(0, total - pago);
+
+  let y = 20;
+
+  pdf.setFontSize(18);
+  pdf.text("ENCANTANDO FESTA", 15, y);
+
+  y += 12;
+
+  pdf.setFontSize(12);
+  pdf.text(`Pedido: #${pedido.numero_pedido || pedido.id}`, 15, y);
+
+  y += 8;
+  pdf.text(`Cliente: ${pedido.cliente_nome || "-"}`, 15, y);
+
+  y += 8;
+  pdf.text(`WhatsApp: ${pedido.cliente_whatsapp || "-"}`, 15, y);
+
+  y += 8;
+  pdf.text(`Data: ${dataBR(pedido.criado_em)}`, 15, y);
+
+  y += 12;
+  pdf.text("Produtos:", 15, y);
+
+  y += 8;
+
+  const produtos = Array.isArray(pedido.produtos)
+    ? pedido.produtos
+    : [];
+
+  produtos.forEach(item => {
+    const linha =
+      `${item.nome || item.produto || "Produto"} — ` +
+      `${item.quantidade || 1} x ${dinheiro(item.preco || 0)}`;
+
+    const linhas = pdf.splitTextToSize(linha, 175);
+
+    if (y > 270) {
+      pdf.addPage();
+      y = 20;
+    }
+
+    pdf.text(linhas, 15, y);
+    y += linhas.length * 7;
   });
-});
 
-// REGISTRAR PEDIDO E PAGAMENTO PELO ORÇAMENTO
+  y += 8;
 
-const botaoRegistrarPedido = document.createElement("button");
+  if (y > 260) {
+    pdf.addPage();
+    y = 20;
+  }
 
-botaoRegistrarPedido.type = "button";
-botaoRegistrarPedido.textContent = "Registrar pedido e pagamento";
+  pdf.setFontSize(12);
+  pdf.text(`Total: ${dinheiro(total)}`, 15, y);
 
-document
-  .getElementById("orcamento-limpar")
-  .insertAdjacentElement("beforebegin", botaoRegistrarPedido);
+  y += 8;
+  pdf.text(`Valor recebido: ${dinheiro(pago)}`, 15, y);
 
-botaoRegistrarPedido.addEventListener("click", registrarPedidoOrcamento);
+  y += 8;
+  pdf.text(`Falta receber: ${dinheiro(falta)}`, 15, y);
+
+  y += 12;
+  pdf.text(
+    `Status do pagamento: ${statusPagamentoPedido(pedido)}`,
+    15,
+    y
+  );
+
+  pdf.save(`pedido-${pedido.numero_pedido || pedido.id}.pdf`);
+}
+
+// REGISTRAR ORÇAMENTO COMO PEDIDO
 
 async function registrarPedidoOrcamento() {
   if (!itensOrcamento.length) {
-    alert("Adicione pelo menos um produto ao orçamento.");
+    alert("Adicione pelo menos um item ao orçamento.");
     return;
   }
 
@@ -2550,10 +2608,11 @@ async function registrarPedidoOrcamento() {
 
   const whatsapp = document
     .getElementById("orcamento-whatsapp")
-    .value.trim();
+    .value.trim()
+    .replace(/\D/g, "");
 
   if (!cliente) {
-    alert("Informe o nome da cliente antes de registrar o pedido.");
+    alert("Informe o nome da cliente para registrar o pedido.");
     return;
   }
 
@@ -2562,21 +2621,31 @@ async function registrarPedidoOrcamento() {
     0
   );
 
-  const desconto = Number(
-    document.getElementById("orcamento-desconto").value || 0
+  const desconto = Math.max(
+    0,
+    Number(document.getElementById("orcamento-desconto").value) || 0
   );
 
   const total = Math.max(0, subtotal - desconto);
 
-  const valorInformado = prompt(
-    `Valor total do pedido: ${dinheiro(total)}\n\nQuanto a cliente já pagou?`,
-    total.toFixed(2)
+  if (total <= 0) {
+    alert("O valor total do pedido precisa ser maior que zero.");
+    return;
+  }
+
+  const sugestaoEntrada = (total * 0.5).toFixed(2);
+
+  const valorDigitado = prompt(
+    `Informe quanto a cliente está pagando agora.\n` +
+    `Entrada sugerida de 50%: ${dinheiro(sugestaoEntrada)}\n` +
+    `Total do pedido: ${dinheiro(total)}`,
+    sugestaoEntrada
   );
 
-  if (valorInformado === null) return;
+  if (valorDigitado === null) return;
 
   const valorPago = Number(
-    valorInformado.replace(",", ".")
+    valorDigitado.replace(",", ".")
   );
 
   if (
@@ -2584,34 +2653,9 @@ async function registrarPedidoOrcamento() {
     valorPago < 0 ||
     valorPago > total
   ) {
-    alert("Informe um valor válido, entre zero e o total do pedido.");
+    alert("Informe um valor entre zero e o total do pedido.");
     return;
   }
-
-  let formaPagamento = "";
-
-  if (valorPago > 0) {
-    formaPagamento = prompt(
-      "Qual foi a forma de pagamento?\n\nDigite: Pix, Dinheiro ou Cartão",
-      "Pix"
-    );
-
-    if (formaPagamento === null) return;
-
-    formaPagamento = formaPagamento.trim();
-
-    if (!formaPagamento) {
-      alert("Informe a forma de pagamento.");
-      return;
-    }
-  }
-
-  const statusPagamento =
-    valorPago >= total
-      ? "pago"
-      : valorPago > 0
-        ? "parcial"
-        : "pendente";
 
   const observacoes = document
     .getElementById("orcamento-observacoes")
@@ -2621,206 +2665,213 @@ async function registrarPedidoOrcamento() {
     nome: item.nome,
     quantidade: item.quantidade,
     preco: item.preco,
-    total: item.quantidade * item.preco
+    subtotal: item.quantidade * item.preco
   }));
 
-  botaoRegistrarPedido.disabled = true;
-  botaoRegistrarPedido.textContent = "Registrando pedido...";
+  const statusPagamento =
+    valorPago >= total
+      ? "pago"
+      : valorPago > 0
+        ? "parcial"
+        : "pendente";
 
-  try {
-    const { data: pedido, error } = await supabaseClient
-      .from("pedidos")
+  const novoPedido = {
+    cliente_nome: cliente,
+    cliente_whatsapp: whatsapp,
+    tema_festa: "Orçamento Encantando Festa",
+    produtos,
+    valor_total: total,
+    valor_pago: valorPago,
+    status_pagamento: statusPagamento,
+    forma_pagamento: valorPago > 0 ? "Pagamento inicial" : null,
+    status: "pedido_feito",
+    observacoes
+  };
+
+  const { data, error } = await supabaseClient
+    .from("pedidos")
+    .insert(novoPedido)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Erro ao registrar pedido do orçamento:", error);
+    alert("Não foi possível registrar o pedido. Confira os dados e tente novamente.");
+    return;
+  }
+
+  if (valorPago > 0) {
+    const { error: erroMovimento } = await supabaseClient
+      .from("movimentacoes_financeiras")
       .insert({
-        cliente_nome: cliente,
-        cliente_whatsapp: whatsapp,
-        tema_festa: "Orçamento Encantando Festa",
-        valor_total: total,
-        valor_pago: valorPago,
-        forma_pagamento: formaPagamento || null,
-        status_pagamento: statusPagamento,
-        produtos: produtos,
-        status: "pedido_feito",
-        observacoes: observacoes
-      })
-      .select()
-      .single();
+        tipo: "entrada",
+        descricao: `Entrada do pedido #${data.numero_pedido || data.id}`,
+        valor: valorPago,
+        pedido_id: data.id,
+        data_movimentacao: new Date().toISOString()
+      });
 
-    if (error) throw error;
+    if (erroMovimento) {
+      console.error("Erro ao registrar entrada do orçamento:", erroMovimento);
 
-    if (valorPago > 0) {
-      const { error: erroFinanceiro } = await supabaseClient
-        .from("movimentacoes_financeiras")
-        .insert({
-          tipo: "entrada",
-          descricao: `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${cliente} (${formaPagamento})`,
-          valor: valorPago
-        });
-
-      if (erroFinanceiro) {
-        console.error("Erro ao lançar pagamento:", erroFinanceiro);
-
-        alert(
-          "O pedido foi registrado, mas o pagamento não entrou no Financeiro. Registre essa entrada manualmente para não perder o controle."
-        );
-      } else {
-        alert("Pedido registrado e pagamento lançado no Financeiro! 🎀");
-      }
-    } else {
-      alert("Pedido registrado! O pagamento está pendente.");
+      alert(
+        "O pedido foi criado, mas não foi possível registrar a entrada no financeiro. Confira o financeiro antes de lançar novamente."
+      );
     }
+  }
 
-    itensOrcamento = [];
+  alert(
+    `Pedido registrado com sucesso!\n` +
+    `Total: ${dinheiro(total)}\n` +
+    `Recebido: ${dinheiro(valorPago)}\n` +
+    `Falta receber: ${dinheiro(total - valorPago)}`
+  );
 
-    document.getElementById("orcamento-cliente").value = "";
-    document.getElementById("orcamento-whatsapp").value = "";
-    document.getElementById("orcamento-desconto").value = "0";
-    document.getElementById("orcamento-observacoes").value = "";
+  itensOrcamento = [];
 
-    atualizarOrcamento();
+  document.getElementById("orcamento-cliente").value = "";
+  document.getElementById("orcamento-whatsapp").value = "";
+  document.getElementById("orcamento-desconto").value = "0";
+  document.getElementById("orcamento-observacoes").value = "";
 
-    await carregarPainel();
+  atualizarOrcamento();
+  await atualizarPainelCompleto();
+}
 
-  } catch (erro) {
-    console.error("Erro ao registrar pedido:", erro);
+const botaoRegistrarOrcamento = document.getElementById(
+  "orcamento-registrar-pedido"
+);
 
-    alert(
-      "Não foi possível registrar o pedido. Confira a conexão e tente novamente."
+if (botaoRegistrarOrcamento) {
+  botaoRegistrarOrcamento.addEventListener(
+    "click",
+    registrarPedidoOrcamento
+  );
+}
+
+// NAVEGAÇÃO DO PAINEL
+
+function mostrarSecaoAdmin(id) {
+  document.querySelectorAll(".secao-admin").forEach(secao => {
+    secao.hidden = secao.id !== id;
+  });
+
+  document.querySelectorAll("[data-secao]").forEach(botao => {
+    botao.classList.toggle(
+      "ativo",
+      botao.dataset.secao === id
     );
-  } finally {
-    botaoRegistrarPedido.disabled = false;
-    botaoRegistrarPedido.textContent = "Registrar pedido e pagamento";
+  });
+
+  if (id === "pedidos-admin") {
+    carregarPedidos();
+  }
+
+  if (id === "clientes-admin") {
+    carregarClientes();
+  }
+
+  if (id === "financeiro-admin") {
+    carregarFinanceiro();
+    atualizarDashboard();
+  }
+
+  if (id === "relatorios-admin") {
+    atualizarRelatorios();
+  }
+
+  if (id === "temas-admin") {
+    carregarTemasAdmin();
   }
 }
 
-// GERENCIAMENTO DE TEMAS DE PRODUTOS
+document.querySelectorAll("[data-secao]").forEach(botao => {
+  botao.addEventListener("click", () => {
+    mostrarSecaoAdmin(botao.dataset.secao);
+  });
+});
 
-const formularioTema = document.getElementById("form-tema");
-const listaTemas = document.getElementById("lista-temas");
-const mensagemTema = document.getElementById("mensagem-tema");
-const seletorProdutosTema = document.getElementById("tema-produtos");
-const pesquisaProdutosTema = document.getElementById("tema-pesquisa-produtos");
-
-let produtosDisponiveisTemas = [];
-let produtosSelecionadosTema = new Set();
+// TEMAS JÁ PRODUZIDOS
 
 async function carregarTemasAdmin() {
-  if (!formularioTema || !listaTemas || !mensagemTema) return;
+  const area = document.getElementById("lista-temas-admin");
 
-  mensagemTema.textContent = "Carregando temas...";
-
-  await carregarProdutosParaTemas();
-
-  const { data: temas, error } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from("temas")
     .select("*")
-    .order("nome");
+    .order("criado_em", { ascending: false });
 
   if (error) {
     console.error("Erro ao carregar temas:", error);
-    mensagemTema.textContent =
-      "Não foi possível carregar os temas. Confira as permissões da tabela temas.";
+
+    if (area) {
+      area.textContent = "Não foi possível carregar os temas.";
+    }
+
     return;
   }
 
-  const { data: relacionamentos, error: erroRelacionamentos } =
-    await supabaseClient
-      .from("tema_produtos")
-      .select("tema_id, produto_id");
+  if (!area) return;
 
-  if (erroRelacionamentos) {
-    console.error("Erro ao carregar produtos dos temas:", erroRelacionamentos);
-    mensagemTema.textContent =
-      "Não foi possível carregar os produtos vinculados aos temas. Confira as permissões da tabela tema_produtos.";
+  area.replaceChildren();
+
+  if (!data || !data.length) {
+    area.textContent = "Nenhum tema já produzido cadastrado.";
     return;
   }
 
-  listaTemas.replaceChildren();
-
-  if (!temas || !temas.length) {
-    listaTemas.textContent = "Nenhum tema cadastrado ainda.";
-    mensagemTema.textContent = "";
-    return;
-  }
-
-  temas.forEach(tema => {
+  data.forEach(tema => {
     const caixa = document.createElement("div");
     caixa.className = "produto";
-    caixa.style.marginBottom = "15px";
 
-    const emoji = elemento("span", tema.imagem || "🎀");
-    emoji.style.fontSize = "35px";
+    if (tema.imagem) {
+      const imagem = document.createElement("img");
+      imagem.src = tema.imagem;
+      imagem.alt = tema.nome || "Tema já produzido";
+      imagem.style.width = "150px";
+      imagem.style.height = "150px";
+      imagem.style.objectFit = "cover";
+      imagem.style.borderRadius = "12px";
+      imagem.onerror = () => imagem.remove();
 
-    const titulo = elemento("h3", tema.nome);
+      caixa.appendChild(imagem);
+    }
 
-    const descricao = elemento(
-      "p",
-      tema.descricao || "Sem descrição cadastrada."
+    caixa.append(
+      elemento("h3", tema.nome || "Tema sem nome"),
+      elemento("p", tema.descricao || ""),
+      elemento("p", tema.ativo ? "Ativo na loja" : "Inativo na loja")
     );
 
-    const status = elemento(
-      "p",
-      tema.ativo ? "Tema ativo" : "Tema inativo"
-    );
-
-    const produtosDoTema = (relacionamentos || []).filter(
-      rel => String(rel.tema_id) === String(tema.id)
-    );
-
-    const nomesProdutos = produtosDoTema.map(rel => {
-      const produto = produtosDisponiveisTemas.find(
-        item => String(item.id) === String(rel.produto_id)
-      );
-
-      return produto ? produto.nome : `Produto #${rel.produto_id}`;
-    });
-
-    const listaProdutos = elemento(
-      "p",
-      nomesProdutos.length
-        ? `Produtos: ${nomesProdutos.join(", ")}`
-        : "Nenhum produto vinculado."
-    );
-
-    const editar = elemento("button", "Editar tema");
-    editar.type = "button";
-
-    editar.addEventListener("click", () => {
-      editarTemaAdmin(tema, produtosDoTema);
-    });
-
-    const ativar = elemento(
+    const alternar = elemento(
       "button",
       tema.ativo ? "Desativar tema" : "Ativar tema"
     );
 
-    ativar.type = "button";
+    alternar.type = "button";
 
-    ativar.addEventListener("click", async () => {
-      ativar.disabled = true;
-
+    alternar.addEventListener("click", async () => {
       const { error } = await supabaseClient
         .from("temas")
         .update({ ativo: !tema.ativo })
         .eq("id", tema.id);
 
       if (error) {
-        console.error("Erro ao alterar tema:", error);
-        alert("Não foi possível alterar o status do tema.");
-        ativar.disabled = false;
+        console.error(error);
+        alert("Não foi possível alterar o tema.");
         return;
       }
 
       await carregarTemasAdmin();
-      mensagemTema.textContent = "Status do tema atualizado! 🎀";
     });
 
     const excluir = elemento("button", "Excluir tema");
     excluir.type = "button";
 
     excluir.addEventListener("click", async () => {
-      if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) return;
-
-      excluir.disabled = true;
+      if (!confirm(`Deseja excluir o tema "${tema.nome}"?`)) {
+        return;
+      }
 
       const { error: erroVinculos } = await supabaseClient
         .from("tema_produtos")
@@ -2828,286 +2879,81 @@ async function carregarTemasAdmin() {
         .eq("tema_id", tema.id);
 
       if (erroVinculos) {
-        console.error("Erro ao remover vínculos:", erroVinculos);
-        alert("Não foi possível remover os produtos vinculados.");
-        excluir.disabled = false;
+        console.error(erroVinculos);
+        alert("Não foi possível remover os vínculos deste tema.");
         return;
       }
 
-      const { error: erroExclusao } = await supabaseClient
+      const { error } = await supabaseClient
         .from("temas")
         .delete()
         .eq("id", tema.id);
 
-      if (erroExclusao) {
-        console.error("Erro ao excluir tema:", erroExclusao);
+      if (error) {
+        console.error(error);
         alert("Não foi possível excluir o tema.");
-        excluir.disabled = false;
         return;
       }
 
-      limparFormularioTema();
       await carregarTemasAdmin();
-      mensagemTema.textContent = "Tema excluído com sucesso!";
+      await carregarProdutosOrcamento();
     });
 
-    caixa.append(
-      emoji,
-      titulo,
-      descricao,
-      status,
-      listaProdutos,
-      editar,
-      ativar,
-      excluir
-    );
-
-    listaTemas.appendChild(caixa);
-  });
-
-  mensagemTema.textContent = "";
-}
-
-// CARREGAR PRODUTOS DISPONÍVEIS PARA TEMAS
-
-async function carregarProdutosParaTemas() {
-  const { data, error } = await supabaseClient
-    .from("produtos")
-    .select("id,nome,ativo")
-    .order("nome");
-
-  if (error) {
-    console.error("Erro ao carregar produtos para temas:", error);
-    mensagemTema.textContent =
-      "Não foi possível carregar os produtos cadastrados.";
-    return;
-  }
-
-  produtosDisponiveisTemas = data || [];
-
-  mostrarProdutosParaTemas();
-}
-
-// MOSTRAR PRODUTOS COM PESQUISA E CAIXINHAS
-
-function mostrarProdutosParaTemas() {
-  if (!seletorProdutosTema || !pesquisaProdutosTema) return;
-
-  const pesquisa = pesquisaProdutosTema.value
-    .toLowerCase()
-    .trim();
-
-  seletorProdutosTema.replaceChildren();
-
-  const encontrados = produtosDisponiveisTemas.filter(produto =>
-    String(produto.nome || "").toLowerCase().includes(pesquisa)
-  );
-
-  if (!encontrados.length) {
-    seletorProdutosTema.textContent = "Nenhum produto encontrado.";
-    return;
-  }
-
-  encontrados.forEach(produto => {
-    const linha = document.createElement("label");
-    linha.className = "item-selecao-produto";
-    linha.style.display = "flex";
-    linha.style.alignItems = "center";
-    linha.style.gap = "8px";
-    linha.style.padding = "8px";
-    linha.style.cursor = "pointer";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = produto.id;
-    checkbox.checked = produtosSelecionadosTema.has(
-      String(produto.id)
-    );
-
-    checkbox.addEventListener("change", () => {
-      if (checkbox.checked) {
-        produtosSelecionadosTema.add(String(produto.id));
-      } else {
-        produtosSelecionadosTema.delete(String(produto.id));
-      }
-    });
-
-    const nome = document.createElement("span");
-    nome.textContent =
-      `${produto.nome}${produto.ativo ? "" : " (inativo)"}`;
-
-    linha.append(checkbox, nome);
-    seletorProdutosTema.appendChild(linha);
+    caixa.append(alternar, excluir);
+    area.appendChild(caixa);
   });
 }
 
-if (pesquisaProdutosTema) {
-  pesquisaProdutosTema.addEventListener(
-    "input",
-    mostrarProdutosParaTemas
-  );
-}
+// CADASTRAR TEMA JÁ PRODUZIDO
 
-// EDITAR TEMA
+const formularioTema = document.getElementById("form-tema");
 
-function editarTemaAdmin(tema, produtosVinculados) {
-  document.getElementById("tema-id").value = tema.id;
-  document.getElementById("tema-nome").value = tema.nome || "";
-  document.getElementById("tema-imagem").value = tema.imagem || "";
-  document.getElementById("tema-descricao").value = tema.descricao || "";
-  document.getElementById("tema-ativo").checked = Boolean(tema.ativo);
+if (formularioTema) {
+  formularioTema.addEventListener("submit", async event => {
+    event.preventDefault();
 
-  produtosSelecionadosTema = new Set(
-    produtosVinculados.map(item => String(item.produto_id))
-  );
+    const nome = document.getElementById("nome-tema").value.trim();
+    const descricao = document.getElementById("descricao-tema").value.trim();
+    const imagem = document.getElementById("imagem-tema").value.trim();
 
-  pesquisaProdutosTema.value = "";
-  mostrarProdutosParaTemas();
-
-  document.getElementById("btn-salvar-tema").textContent =
-    "Salvar alterações do tema";
-
-  mensagemTema.textContent = `Editando o tema: ${tema.nome}`;
-
-  document.getElementById("temas-admin").scrollIntoView({
-    behavior: "smooth"
-  });
-}
-
-// LIMPAR FORMULÁRIO DE TEMA
-
-function limparFormularioTema() {
-  formularioTema.reset();
-
-  document.getElementById("tema-id").value = "";
-  document.getElementById("tema-ativo").checked = true;
-
-  produtosSelecionadosTema.clear();
-  pesquisaProdutosTema.value = "";
-
-  mostrarProdutosParaTemas();
-
-  document.getElementById("btn-salvar-tema").textContent =
-    "Salvar tema";
-}
-
-// SALVAR TEMA E PRODUTOS VINCULADOS
-
-formularioTema.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const id = document.getElementById("tema-id").value;
-  const nome = document.getElementById("tema-nome").value.trim();
-  const imagem = document.getElementById("tema-imagem").value.trim();
-  const descricao = document.getElementById("tema-descricao").value.trim();
-  const ativo = document.getElementById("tema-ativo").checked;
-
-  const produtosSelecionados = Array.from(
-    produtosSelecionadosTema
-  ).map(Number);
-
-  if (!nome || !imagem) {
-    mensagemTema.textContent =
-      "Informe o nome e o emoji do tema.";
-    return;
-  }
-
-  const botao = document.getElementById("btn-salvar-tema");
-
-  botao.disabled = true;
-  botao.textContent = "Salvando...";
-  mensagemTema.textContent = "Salvando tema...";
-
-  try {
-    const dadosTema = {
-      nome,
-      imagem,
-      descricao,
-      ativo
-    };
-
-    let temaSalvo;
-
-    if (id) {
-      const { data, error } = await supabaseClient
-        .from("temas")
-        .update(dadosTema)
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      temaSalvo = data;
-
-      const { error: erroRemocao } = await supabaseClient
-        .from("tema_produtos")
-        .delete()
-        .eq("tema_id", temaSalvo.id);
-
-      if (erroRemocao) throw erroRemocao;
-
-    } else {
-      const { data, error } = await supabaseClient
-        .from("temas")
-        .insert(dadosTema)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      temaSalvo = data;
+    if (!nome) {
+      alert("Informe o nome do tema.");
+      return;
     }
 
-    if (produtosSelecionados.length) {
-      const relacionamentos = produtosSelecionados.map(produtoId => ({
-        tema_id: temaSalvo.id,
-        produto_id: produtoId
-      }));
+    const { error } = await supabaseClient
+      .from("temas")
+      .insert({
+        nome,
+        descricao,
+        imagem,
+        ativo: true
+      });
 
-      const { error: erroVinculos } = await supabaseClient
-        .from("tema_produtos")
-        .insert(relacionamentos);
-
-      if (erroVinculos) throw erroVinculos;
+    if (error) {
+      console.error(error);
+      alert("Não foi possível cadastrar o tema.");
+      return;
     }
 
-    limparFormularioTema();
+    alert("Tema cadastrado com sucesso! 🎀");
+
+    formularioTema.reset();
+
     await carregarTemasAdmin();
-
-    mensagemTema.textContent = "Tema salvo com sucesso! 🎀";
-
-  } catch (erro) {
-    console.error("Erro ao salvar tema:", erro);
-
-    mensagemTema.textContent =
-      "Não foi possível salvar o tema. Confira as permissões das tabelas e tente novamente.";
-
-  } finally {
-    botao.disabled = false;
-
-    if (!document.getElementById("tema-id").value) {
-      botao.textContent = "Salvar tema";
-    }
-  }
-});
-
-// CANCELAR EDIÇÃO DE TEMA
-
-document.getElementById("btn-cancelar-tema")
-  .addEventListener("click", () => {
-    limparFormularioTema();
-    mensagemTema.textContent = "Edição cancelada.";
+    await carregarProdutosOrcamento();
   });
+}
 
-// INICIALIZAÇÃO
+// ATUALIZAÇÃO INICIAL E VERIFICAÇÃO DE LOGIN
 
-adicionarCampoKit();
+async function iniciarPainelAdmin() {
+  if (typeof supabaseClient === "undefined") {
+    console.error("O Supabase não foi inicializado.");
+    return;
+  }
 
-tipoPreco.dispatchEvent(new Event("change"));
+  await verificarAdministradora();
+}
 
-mostrarSecaoAdmin("inicio-admin");
-
-atualizarOrcamento();
-
-verificarAdministradora();
+iniciarPainelAdmin();
