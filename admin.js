@@ -1601,164 +1601,142 @@ async function carregarPainel() {
 // NOVO: CONTROLE DE PAGAMENTO DE CADA PEDIDO
 // ======================================================
 
-function criarControlePagamento(pedido) {
-  const totalCentavos = Math.max(
-    0,
-    paraCentavos(pedido.valor_total)
-  );
 
-  const recebidoCentavos = Math.min(
+function criarControlePagamento(pedido) {
+  const totalCentavos = Math.max(0, paraCentavos(pedido.valor_total));
+  let recebidoCentavos = Math.min(
     totalCentavos,
     Math.max(0, paraCentavos(pedido.valor_pago))
   );
 
-  const restanteCentavos = Math.max(
-    0,
-    totalCentavos - recebidoCentavos
-  );
-
   const painel = document.createElement("div");
-
-  painel.style.margin = "14px 0";
-  painel.style.padding = "12px";
+  painel.style.margin = "10px 0";
+  painel.style.padding = "10px";
   painel.style.border = "1px solid #e5c5d8";
   painel.style.borderRadius = "10px";
   painel.style.background = "#fff8fc";
 
-  const titulo = elemento("h4", "Controle de pagamento");
-  titulo.style.marginTop = "0";
+  const linha = document.createElement("div");
+  linha.style.display = "grid";
+  linha.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+  linha.style.gap = "10px";
 
-  const resumo = document.createElement("div");
-
-  resumo.append(
-    elemento("p", `Total do pedido: ${dinheiro(totalCentavos / 100)}`),
-    elemento("p", `Recebido: ${dinheiro(recebidoCentavos / 100)}`),
-    elemento("p", `Restante: ${dinheiro(restanteCentavos / 100)}`)
-  );
-
-  const situacao = elemento(
-    "p",
-    recebidoCentavos >= totalCentavos && totalCentavos > 0
-      ? "Pagamento: quitado"
-      : recebidoCentavos > 0
-        ? "Pagamento: parcial"
-        : "Pagamento: pendente"
-  );
-
-  situacao.style.fontWeight = "bold";
-
-  const explicacao = elemento(
-    "small",
-    "O status do pedido continua independente do pagamento."
-  );
-
-  explicacao.style.display = "block";
-  explicacao.style.marginBottom = "10px";
-
-  const rotulo = elemento("label", "Registrar pagamento");
-  rotulo.style.display = "block";
-  rotulo.style.marginBottom = "5px";
-
-  const seletorPagamento = document.createElement("select");
-  seletorPagamento.style.width = "100%";
-  seletorPagamento.style.boxSizing = "border-box";
-  seletorPagamento.style.marginBottom = "8px";
-
-  const opcoesPagamento = [
-    ["0", "Ainda não pagou"],
-    ["50", "Pagou 50%"],
-    ["100", "Pagou 100%"],
-    ["personalizado", "Informar outro valor"]
-  ];
-
-  opcoesPagamento.forEach(([valor, texto]) => {
-    const opcao = elemento("option", texto);
-    opcao.value = valor;
-    seletorPagamento.appendChild(opcao);
-  });
-
-  if (recebidoCentavos === 0) {
-    seletorPagamento.value = "0";
-  } else if (
-    totalCentavos > 0 &&
-    recebidoCentavos === Math.round(totalCentavos / 2)
-  ) {
-    seletorPagamento.value = "50";
-  } else if (
-    totalCentavos > 0 &&
-    recebidoCentavos === totalCentavos
-  ) {
-    seletorPagamento.value = "100";
-  } else {
-    seletorPagamento.value = "personalizado";
+  function criarCampo(rotuloTexto) {
+    const grupo = document.createElement("div");
+    const rotulo = elemento("label", rotuloTexto);
+    rotulo.style.display = "block";
+    rotulo.style.fontSize = "12px";
+    rotulo.style.marginBottom = "4px";
+    grupo.appendChild(rotulo);
+    return grupo;
   }
 
-  const botaoSalvar = elemento("button", "Salvar pagamento");
-  botaoSalvar.type = "button";
-  botaoSalvar.style.display = "block";
-  botaoSalvar.style.width = "100%";
+  const campoValor = criarCampo("Valor pago");
+  const inputValor = document.createElement("input");
+  inputValor.type = "number";
+  inputValor.min = "0";
+  inputValor.max = (totalCentavos / 100).toFixed(2);
+  inputValor.step = "0.01";
+  inputValor.value = (recebidoCentavos / 100).toFixed(2);
+  inputValor.style.width = "100%";
+  inputValor.style.boxSizing = "border-box";
+  campoValor.appendChild(inputValor);
 
-  botaoSalvar.addEventListener("click", async () => {
-    let novoValorCentavos;
+  const campoForma = criarCampo("Pagamento");
+  const seletorForma = document.createElement("select");
+  seletorForma.style.width = "100%";
 
-    if (seletorPagamento.value === "0") {
-      novoValorCentavos = 0;
+  [
+    ["", "Selecione"],
+    ["Pix", "Pix"],
+    ["Dinheiro", "Dinheiro"],
+    ["Cartão", "Cartão"]
+  ].forEach(([valor, texto]) => {
+    const opcao = elemento("option", texto);
+    opcao.value = valor;
+    seletorForma.appendChild(opcao);
+  });
 
-    } else if (seletorPagamento.value === "50") {
-      novoValorCentavos = Math.round(totalCentavos / 2);
+  seletorForma.value = pedido.forma_pagamento || "";
+  campoForma.appendChild(seletorForma);
 
-    } else if (seletorPagamento.value === "100") {
-      novoValorCentavos = totalCentavos;
+  linha.append(campoValor, campoForma);
 
-    } else {
-      const valorDigitado = prompt(
-        `Total do pedido: ${dinheiro(totalCentavos / 100)}\n` +
-        `Quanto a cliente já pagou no total?`,
-        (recebidoCentavos / 100).toFixed(2)
-      );
+  const aviso = elemento("small", "Salvamento automático");
+  aviso.style.display = "block";
+  aviso.style.marginTop = "7px";
+  aviso.style.color = "#287a45";
 
-      if (valorDigitado === null) return;
+  const resumo = document.createElement("div");
+  resumo.style.display = "grid";
+  resumo.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  resumo.style.gap = "5px";
+  resumo.style.marginTop = "12px";
+  resumo.style.paddingTop = "10px";
+  resumo.style.borderTop = "1px solid #e5c5d8";
 
-      const valorNumerico = Number(
-        String(valorDigitado).replace(",", ".")
-      );
+  function atualizarResumo(valorPago) {
+    const restante = Math.max(0, totalCentavos - valorPago);
 
-      if (
-        !Number.isFinite(valorNumerico) ||
-        valorNumerico < 0 ||
-        paraCentavos(valorNumerico) > totalCentavos
-      ) {
-        alert("Informe um valor válido, entre zero e o total do pedido.");
-        return;
-      }
+    resumo.replaceChildren();
 
-      novoValorCentavos = paraCentavos(valorNumerico);
-    }
+    [
+      ["Total", totalCentavos],
+      ["Pago", valorPago],
+      ["Falta", restante]
+    ].forEach(([rotulo, valor]) => {
+      const bloco = document.createElement("div");
+      const nome = elemento("small", rotulo);
+      nome.style.display = "block";
+      nome.style.color = "#806477";
 
-    const diferencaCentavos =
-      novoValorCentavos - recebidoCentavos;
+      const valorTexto = elemento("strong", dinheiro(valor / 100));
+      valorTexto.style.fontSize = "13px";
 
-    if (diferencaCentavos === 0) {
-      alert("O pagamento já está registrado nesse valor.");
+      bloco.append(nome, valorTexto);
+      resumo.appendChild(bloco);
+    });
+  }
+
+  atualizarResumo(recebidoCentavos);
+
+  let salvando = false;
+
+  async function salvarAlteracoes() {
+    if (salvando) return;
+
+    const valorNumerico = Number(
+      String(inputValor.value).replace(",", ".")
+    );
+
+    if (
+      inputValor.value.trim() === "" ||
+      !Number.isFinite(valorNumerico) ||
+      valorNumerico < 0 ||
+      paraCentavos(valorNumerico) > totalCentavos
+    ) {
+      aviso.textContent = "Informe um valor válido.";
+      aviso.style.color = "#b42318";
       return;
     }
 
-    let formaPagamento = pedido.forma_pagamento || "";
+    const novoValorCentavos = paraCentavos(valorNumerico);
+    const diferencaCentavos = novoValorCentavos - recebidoCentavos;
+    const novaForma = seletorForma.value;
 
-    if (diferencaCentavos > 0) {
-      const formaInformada = prompt(
-        "Qual foi a forma de pagamento?\n\nDigite: Pix, Dinheiro ou Cartão",
-        formaPagamento || "Pix"
-      );
+    if (diferencaCentavos > 0 && !novaForma) {
+      aviso.textContent = "Selecione a forma de pagamento.";
+      aviso.style.color = "#b42318";
+      return;
+    }
 
-      if (formaInformada === null) return;
-
-      formaPagamento = formaInformada.trim();
-
-      if (!formaPagamento) {
-        alert("Informe a forma de pagamento.");
-        return;
-      }
+    if (
+      diferencaCentavos === 0 &&
+      novaForma === (pedido.forma_pagamento || "")
+    ) {
+      aviso.textContent = "✓ Salvamento automático";
+      aviso.style.color = "#287a45";
+      return;
     }
 
     const novoStatusPagamento =
@@ -1768,83 +1746,66 @@ function criarControlePagamento(pedido) {
           ? "parcial"
           : "pendente";
 
-    botaoSalvar.disabled = true;
-    botaoSalvar.textContent = "Salvando pagamento...";
+    salvando = true;
+    aviso.textContent = "Salvando...";
+    aviso.style.color = "#806477";
 
     try {
-      const { error: erroPedido } = await supabaseClient
+      const { error } = await supabaseClient
         .from("pedidos")
         .update({
           valor_pago: novoValorCentavos / 100,
           status_pagamento: novoStatusPagamento,
-          forma_pagamento: formaPagamento || null
+          forma_pagamento: novaForma || null
         })
         .eq("id", pedido.id);
 
-      if (erroPedido) throw erroPedido;
+      if (error) throw error;
 
-      // Registra somente a diferença, evitando lançar novamente
-      // valores que já estavam registrados no financeiro.
-      const valorMovimentacao =
-        Math.abs(diferencaCentavos) / 100;
+      if (diferencaCentavos !== 0) {
+        const { error: erroFinanceiro } = await supabaseClient
+          .from("movimentacoes_financeiras")
+          .insert({
+            tipo: diferencaCentavos > 0 ? "entrada" : "saida",
+            descricao: diferencaCentavos > 0
+              ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${novaForma})`
+              : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id}`,
+            valor: Math.abs(diferencaCentavos) / 100
+          });
 
-      const tipoMovimentacao =
-        diferencaCentavos > 0 ? "entrada" : "saida";
-
-      const descricaoMovimentacao =
-        diferencaCentavos > 0
-          ? `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${formaPagamento})`
-          : `Ajuste de pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"}`;
-
-      const { error: erroFinanceiro } = await supabaseClient
-        .from("movimentacoes_financeiras")
-        .insert({
-          tipo: tipoMovimentacao,
-          descricao: descricaoMovimentacao,
-          valor: valorMovimentacao
-        });
-
-      if (erroFinanceiro) {
-        console.error(
-          "Erro ao atualizar o financeiro:",
-          erroFinanceiro
-        );
-
-        alert(
-          "O pagamento foi atualizado no pedido, mas não foi possível registrar o ajuste no Financeiro. Confira e registre a movimentação manualmente."
-        );
-
+        if (erroFinanceiro) {
+          console.error("Erro no financeiro:", erroFinanceiro);
+          aviso.textContent = "Pedido salvo, mas houve erro no financeiro.";
+          aviso.style.color = "#b42318";
+        } else {
+          aviso.textContent = "✓ Salvo automaticamente";
+          aviso.style.color = "#287a45";
+        }
       } else {
-        alert("Pagamento atualizado com sucesso! 🎀");
+        aviso.textContent = "✓ Salvo automaticamente";
+        aviso.style.color = "#287a45";
       }
 
-      await carregarPainel();
+      pedido.valor_pago = novoValorCentavos / 100;
+      pedido.status_pagamento = novoStatusPagamento;
+      pedido.forma_pagamento = novaForma || null;
+
+      recebidoCentavos = novoValorCentavos;
+      atualizarResumo(recebidoCentavos);
 
     } catch (erro) {
-      console.error("Erro ao atualizar pagamento:", erro);
-
-      alert(
-        "Não foi possível atualizar o pagamento. Confira a conexão e tente novamente."
-      );
-
-      botaoSalvar.disabled = false;
-      botaoSalvar.textContent = "Salvar pagamento";
+      console.error("Erro ao salvar pagamento:", erro);
+      aviso.textContent = "Erro ao salvar. Tente novamente.";
+      aviso.style.color = "#b42318";
+    } finally {
+      salvando = false;
     }
-  });
-
-  painel.append(
-    titulo,
-    resumo,
-    situacao,
-    explicacao,
-    rotulo,
-    seletorPagamento,
-    botaoSalvar
-  );
-
+  }
+  inputValor.addEventListener("change", salvarAlteracoes);
+  seletorForma.addEventListener("change", salvarAlteracoes);
+  painel.append(linha, aviso, resumo);
   return painel;
 }
-
 // ======================================================
 // CARREGAR PEDIDOS
 // ======================================================
