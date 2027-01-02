@@ -2246,6 +2246,103 @@ async function carregarPedidos() {
 }
 
 async function carregarFinanceiro() {
+  // ======================================================
+// CARREGAR CLIENTES
+// ======================================================
+
+async function carregarClientes() {
+  const area = document.getElementById("lista-clientes");
+
+  if (!area) {
+    console.error("Área lista-clientes não encontrada no HTML.");
+    return;
+  }
+
+  area.textContent = "Carregando clientes...";
+
+  const { data, error } = await supabaseClient
+    .from("clientes")
+    .select("*")
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    console.error("Erro ao carregar clientes:", error);
+    area.textContent = "Não foi possível carregar os clientes.";
+    return;
+  }
+
+  area.replaceChildren();
+
+  if (!data || data.length === 0) {
+    area.textContent = "Ainda não há clientes cadastrados.";
+    return;
+  }
+
+  data.forEach(cliente => {
+    const caixa = document.createElement("div");
+    caixa.className = "produto";
+    caixa.style.marginBottom = "12px";
+
+    const nome = elemento(
+      "h3",
+      cliente.nome || "Cliente sem nome"
+    );
+
+    const whatsapp = elemento(
+      "p",
+      `WhatsApp: ${cliente.whatsapp || "-"}`
+    );
+
+    const cadastro = elemento(
+      "p",
+      `Cadastro: ${dataBR(cliente.criado_em)}`
+    );
+
+    const numeroCliente = String(
+      cliente.whatsapp || ""
+    ).replace(/\D/g, "");
+
+    const pedidosCliente = pedidosCarregados.filter(pedido => {
+      const numeroPedido = String(
+        pedido.cliente_whatsapp || ""
+      ).replace(/\D/g, "");
+
+      return numeroCliente && numeroPedido === numeroCliente;
+    });
+
+    const historico = elemento(
+      "p",
+      `Pedidos registrados: ${pedidosCliente.length}`
+    );
+
+    caixa.append(
+      nome,
+      whatsapp,
+      cadastro,
+      historico
+    );
+
+    if (numeroCliente) {
+      const botaoWhatsApp = elemento(
+        "button",
+        "Conversar no WhatsApp"
+      );
+
+      botaoWhatsApp.type = "button";
+
+      botaoWhatsApp.addEventListener("click", () => {
+        window.open(
+          `https://wa.me/${numeroCliente}`,
+          "_blank"
+        );
+      });
+
+      caixa.appendChild(botaoWhatsApp);
+    }
+
+    area.appendChild(caixa);
+  });
+}
   const area = document.getElementById("resumo-financeiro");
   area.replaceChildren();
 
