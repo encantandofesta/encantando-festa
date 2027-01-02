@@ -1688,48 +1688,28 @@ seletorStatus.addEventListener("change", async () => {
   aviso.textContent = "Salvando status...";
 
 try {
-    const { error } = await supabaseClient
-      .from("pedidos")
-      .update({ status: novoStatus })
-      .eq("id", pedido.id);
+  const { error } = await supabaseClient
+    .from("pedidos")
+    .update({ status: novoStatus })
+    .eq("id", pedido.id);
 
-    if (error) throw error;
+  if (error) throw error;
 
-    pedido.status = novoStatus;
-    aviso.textContent = "✓ Status salvo automaticamente";
-    aviso.style.color = "#287a45";
+  pedido.status = novoStatus;
+  aviso.textContent = "✓ Status salvo automaticamente";
+  aviso.style.color = "#287a45";
 
-    await atualizarRelatorios();
+  await atualizarRelatorios();
 
-  } catch (erro) {
-    console.error("Erro ao salvar status:", erro);
-    seletorStatus.value = statusAnterior || "pedido_feito";
-    aviso.textContent = "Erro ao salvar status.";
-    aviso.style.color = "#b42318";
+} catch (erro) {
+  console.error("Erro ao salvar status:", erro);
+  seletorStatus.value = statusAnterior || "pedido_feito";
+  aviso.textContent = "Erro ao salvar status.";
+  aviso.style.color = "#b42318";
 
-  } finally {
-    seletorStatus.disabled = false;
-  }
-      .update({ status: novoStatus })
-      .eq("id", pedido.id);
-
-    if (error) throw error;
-
-    pedido.status = novoStatus;
-    aviso.textContent = "✓ Status salvo automaticamente";
-    aviso.style.color = "#287a45";
-
-    await atualizarRelatorios();
-
-  } catch (erro) {
-    console.error("Erro ao salvar status:", erro);
-    seletorStatus.value = statusAnterior || "pedido_feito";
-    aviso.textContent = "Erro ao salvar status.";
-    aviso.style.color = "#b42318";
-
-  } finally {
-    seletorStatus.disabled = false;
-  }
+} finally {
+  seletorStatus.disabled = false;
+}
 });
 
 linha.append(campoStatus, campoValor, campoForma);
