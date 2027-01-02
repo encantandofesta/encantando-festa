@@ -1743,6 +1743,7 @@ async function verificarNovosPedidos() {
 
 // CARREGAR PEDIDOS - VISUALIZAÇÃO RESUMIDA
 
+
 async function carregarPedidos() {
   const area = document.getElementById("lista-pedidos");
 
@@ -1772,68 +1773,369 @@ async function carregarPedidos() {
     return;
   }
 
-  pedidosCarregados.forEach(pedido => {
-    const caixa = document.createElement("div");
-    caixa.className = "produto";
+  // RESUMO DE VENDAS E PAGAMENTOS
 
-    // INFORMAÇÕES RESUMIDAS
+  const vendasAtivas = pedidosCarregados.filter(p =>
+    p.status !== "cancelado" &&
+    p.status !== "orcamento"
+  );
 
-    caixa.append(
-      elemento(
-        "h3",
-        `Pedido #${pedido.numero_pedido || pedido.id}`
-      ),
-      elemento(
-        "p",
-        `Cliente: ${pedido.cliente_nome || "Não informado"}`
-      ),
-      elemento(
-        "p",
-        `Data: ${dataBR(pedido.criado_em)}`
-      ),
-      elemento(
-        "h3",
-        `Total: ${dinheiro(pedido.valor_total)}`
-      )
-    );
+  const totalVendido = vendasAtivas.reduce(
+    (soma, p) => soma + Number(p.valor_total || 0),
+    0
+  );
 
-    // STATUS DO PEDIDO
+  const totalRecebido = vendasAtivas.reduce(
+    (soma, p) => soma + Number(p.valor_pago || 0),
+    0
+  );
 
-    const seletor = document.createElement("select");
+  const totalAReceber = Math.max(0, totalVendido - totalRecebido);
 
-    [
-      ["orcamento", "Orçamento"],
-      ["pedido_feito", "Pedido recebido"],
-      ["em_producao", "Em produção"],
-      ["finalizado", "Finalizado"],
-      ["cancelado", "Cancelado"]
-    ].forEach(([valor, texto]) => {
-      const opcao = elemento("option", texto);
-      opcao.value = valor;
-      seletor.appendChild(opcao);
+  const resumo = document.createElement("div");
+  resumo.className = "produto";
+
+  resumo.append(
+    elemento("h3", "Resumo dos pedidos"),
+    elemento("p", `Total vendido: ${dinheiro(totalVendido)}`),
+    elemento("p", `Já recebido: ${dinheiro(totalRecebido)}`),
+    elemento("p", `Falta receber: ${dinheiro(totalAReceber)}`)
+  );
+
+  area.appendChild(resumo);
+
+  // FILTRO DE PAGAMENTO
+
+  const filtro = document.createElement("select");
+
+  [
+    ["todos", "Todos os pagamentos"],
+    ["pendente", "Pagamento pendente"],
+    ["parcial", "Pagamento parcial"],
+    ["pago", "Pagamento completo"]
+  ].forEach(([valor, texto]) => {
+    const opcao = elemento("option", texto);
+    opcao.value = valor;
+    filtro.appendChild(opcao);
+  });
+
+  const tituloFiltro = elemento("p", "Filtrar pedidos por pagamento:");
+  area.append(tituloFiltro, filtro);
+
+  const lista = document.createElement("div");
+  area.appendChild(lista);
+
+  function statusPagamento(pedido) {
+    const total = Number(pedido.valor_total || 0);
+    const pago = Number(pedido.valor_pago || 0);
+
+    if (total > 0 && pago >= total) return "pago";
+    if (pago > 0) return "parcial";
+
+    return "pendente";
+  }
+
+  function exibirPedidos() {
+    lista.replaceChildren();
+
+    const pedidosFiltrados = pedidosCarregados.filter(pedido => {
+      return filtro.value === "todos" ||
+        statusPagamento(pedido) === filtro.value;
     });
 
-    seletor.value = pedido.status || "pedido_feito";
+    if (!pedidosFiltrados.length) {
+      lista.textContent = "Nenhum pedido encontrado nesse filtro.";
+      return;
+    }
 
-    seletor.addEventListener("change", async () => {
-      const statusAnterior = pedido.status;
+    pedidosFiltrados.forEach(pedido => {
+      const caixa = document.createElement("div");
+      caixa.className = "produto";
 
-      const { error } = await supabaseClient
-        .from("pedidos")
-        .update({ status: seletor.value })
-        .eq("id", pedido.id);
+      const total = Number(pedido.valor_total || 0);
+      const pago = Number(pedido.valor_pago || 0);
+      const falta = Math.max(0, total - pago);
+      const pagamento = statusPagamento(pedido);
 
-      if (error) {
-        alert("Não foi possível atualizar o pedido.");
-        console.error(error);
-        seletor.value = statusAnterior || "pedido_feito";
-        return;
-      }
+      const nomeStatusPagamento = {
+        pendente: "Pagamento pendente",
+        parcial: "Pagamento parcial",
+        pago: "Pagamento completo"
+      };
 
-      pedido.status = seletor.value;
+      caixa.append(
+        elemento(
+          "h3",
+          `Pedido #${pedido.numero_pedido || pedido.id}`
+        ),
+        elemento(
+          "p",
+          `Cliente: ${pedido.cliente_nome || "Não informado"}`
+        ),
+        elemento(
+          "p",
+          `Data: ${dataBR(pedido.criado_em)}`
+        ),
+        elemento(
+          "h3",
+          `Total do pedido: ${dinheiro(total)}`
+        ),
+        elemento(
+          "p",
+          `Valor recebido: ${dinheiro(pago)}`
+        ),
+        elemento(
+          "p",
+          `Falta receber: ${dinheiro(falta)}`
+        ),
+        elemento(
+          "p",
+          `Pagamento: ${nomeStatusPagamento[pagamento]}`
+        )
+      );
 
-      await carregarPedidos();
-      await atualizarRelatorios();
+      // STATUS DE PRODUÇÃO
+
+      const seletor = document.createElement("select");
+
+      [
+        ["orcamento", "Orçamento"],
+        ["pedido_feito", "Pedido recebido"],
+        ["em_producao", "Em produção"],
+        ["finalizado", "Finalizado"],
+        ["cancelado", "Cancelado"]
+      ].forEach(([valor, texto]) => {
+        const opcao = elemento("option", texto);
+        opcao.value = valor;
+        seletor.appendChild(opcao);
+      });
+
+      seletor.value = pedido.status || "pedido_feito";
+
+      seletor.addEventListener("change", async () => {
+        const statusAnterior = pedido.status;
+
+        const { error } = await supabaseClient
+          .from("pedidos")
+          .update({ status: seletor.value })
+          .eq("id", pedido.id);
+
+        if (error) {
+          alert("Não foi possível atualizar o pedido.");
+          console.error(error);
+          seletor.value = statusAnterior || "pedido_feito";
+          return;
+        }
+
+        pedido.status = seletor.value;
+
+        await carregarPedidos();
+      });
+
+      caixa.appendChild(seletor);
+
+      // REGISTRAR NOVO PAGAMENTO
+
+      const registrarPagamento = elemento(
+        "button",
+        "Registrar pagamento"
+      );
+
+      registrarPagamento.type = "button";
+      registrarPagamento.disabled =
+        falta <= 0 || pedido.status === "cancelado";
+
+      registrarPagamento.addEventListener("click", async () => {
+        const valorAnterior = Number(pedido.valor_pago || 0);
+        const saldoAnterior = Math.max(0, total - valorAnterior);
+
+        if (saldoAnterior <= 0) {
+          alert("Este pedido já está totalmente pago.");
+          return;
+        }
+
+        const respostaValor = prompt(
+          `Pedido #${pedido.numero_pedido || pedido.id}\n\n` +
+          `Total: ${dinheiro(total)}\n` +
+          `Já recebido: ${dinheiro(valorAnterior)}\n` +
+          `Falta receber: ${dinheiro(saldoAnterior)}\n\n` +
+          "Digite o valor desta parcela:",
+          saldoAnterior.toFixed(2)
+        );
+
+        if (respostaValor === null) return;
+
+        const valorParcela = Number(
+          respostaValor.trim().replace(",", ".")
+        );
+
+        if (
+          !Number.isFinite(valorParcela) ||
+          valorParcela <= 0 ||
+          valorParcela > saldoAnterior
+        ) {
+          alert("Informe um valor válido, maior que zero e não superior ao saldo restante.");
+          return;
+        }
+
+        const formaPagamento = prompt(
+          "Informe a forma de pagamento:\n\n" +
+          "Pix\n" +
+          "Dinheiro\n" +
+          "Cartão",
+          "Pix"
+        );
+
+        if (!formaPagamento || !formaPagamento.trim()) {
+          alert("Informe a forma de pagamento.");
+          return;
+        }
+
+        const novoValorPago = valorAnterior + valorParcela;
+
+        const novoStatusPagamento =
+          novoValorPago >= total ? "pago" : "parcial";
+
+        registrarPagamento.disabled = true;
+        registrarPagamento.textContent = "Registrando...";
+
+        // ATUALIZA O PEDIDO
+
+        const { error: erroPedido } = await supabaseClient
+          .from("pedidos")
+          .update({
+            valor_pago: novoValorPago,
+            status_pagamento: novoStatusPagamento,
+            forma_pagamento: formaPagamento.trim()
+          })
+          .eq("id", pedido.id);
+
+        if (erroPedido) {
+          console.error(erroPedido);
+          alert("Não foi possível atualizar o pagamento do pedido.");
+          registrarPagamento.disabled = false;
+          registrarPagamento.textContent = "Registrar pagamento";
+          return;
+        }
+
+        // REGISTRA A ENTRADA VINCULADA AO PEDIDO
+
+        const { error: erroFinanceiro } = await supabaseClient
+          .from("movimentacoes_financeiras")
+          .insert({
+            tipo: "entrada",
+            descricao:
+              `Pagamento do pedido #${pedido.numero_pedido || pedido.id} - ${pedido.cliente_nome || "Cliente"} (${formaPagamento.trim()})`,
+            valor: valorParcela,
+            pedido_id: pedido.id
+          });
+
+        if (erroFinanceiro) {
+          console.error(erroFinanceiro);
+
+          // RESTAURA O PEDIDO SE O LANÇAMENTO FINANCEIRO FALHAR
+
+          const { error: erroRestauracao } = await supabaseClient
+            .from("pedidos")
+            .update({
+              valor_pago: valorAnterior,
+              status_pagamento: pedido.status_pagamento || "pendente",
+              forma_pagamento: pedido.forma_pagamento || null
+            })
+            .eq("id", pedido.id);
+
+          if (erroRestauracao) {
+            console.error("Erro ao restaurar pagamento:", erroRestauracao);
+            alert(
+              "O lançamento financeiro falhou e não foi possível restaurar automaticamente o pedido. Confira os dados antes de tentar novamente."
+            );
+          } else {
+            alert(
+              "O pagamento não foi registrado no financeiro. O pedido foi restaurado. Tente novamente."
+            );
+          }
+
+          registrarPagamento.disabled = false;
+          registrarPagamento.textContent = "Registrar pagamento";
+          return;
+        }
+
+        alert(
+          `Pagamento registrado!\n\n` +
+          `Recebido agora: ${dinheiro(valorParcela)}\n` +
+          `Total recebido: ${dinheiro(novoValorPago)}\n` +
+          `Saldo restante: ${dinheiro(Math.max(0, total - novoValorPago))}`
+        );
+
+        await carregarPainel();
+      });
+
+      caixa.appendChild(registrarPagamento);
+
+      // EXCLUIR PEDIDO
+
+      const excluirPedido = elemento("button", "Excluir pedido");
+      excluirPedido.type = "button";
+
+      excluirPedido.addEventListener("click", async () => {
+        const confirmar = confirm(
+          `Tem certeza que deseja excluir o pedido #${pedido.numero_pedido || pedido.id}?\n\nEssa ação não poderá ser desfeita.`
+        );
+
+        if (!confirmar) return;
+
+        excluirPedido.disabled = true;
+        excluirPedido.textContent = "Excluindo...";
+
+        const { error } = await supabaseClient
+          .from("pedidos")
+          .delete()
+          .eq("id", pedido.id);
+
+        if (error) {
+          console.error("Erro ao excluir pedido:", error);
+          alert("Não foi possível excluir o pedido.");
+          excluirPedido.disabled = false;
+          excluirPedido.textContent = "Excluir pedido";
+          return;
+        }
+
+        alert("Pedido excluído com sucesso!");
+
+        await carregarPainel();
+      });
+
+      // GERAR PDF
+
+      const pdf = elemento("button", "Gerar PDF");
+      pdf.type = "button";
+
+      pdf.addEventListener("click", () => gerarPDF(pedido));
+
+      // ENVIAR PELO WHATSAPP
+
+      const zap = elemento("button", "Enviar pelo WhatsApp");
+      zap.type = "button";
+
+      zap.addEventListener("click", () => enviarPedidoWhatsApp(pedido));
+
+      caixa.append(
+        excluirPedido,
+        pdf,
+        zap
+      );
+
+      lista.appendChild(caixa);
+    });
+  }
+
+  filtro.addEventListener("change", exibirPedidos);
+
+  exibirPedidos();
+
+  await atualizarDashboard();
+  await atualizarRelatorios();
+}
       await atualizarDashboard();
     });
 
