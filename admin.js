@@ -21,6 +21,9 @@ let itensOrcamento = [];
 let produtosDisponiveisTemas = [];
 let produtosSelecionadosTema = new Set();
 
+// NOVO: guarda os temas associados a cada produto do orçamento.
+let temasPorProdutoOrcamento = new Map();
+
 // ======================================================
 // FUNÇÕES AUXILIARES
 // ======================================================
@@ -1017,7 +1020,6 @@ async function listarProdutosAdmin() {
       excluir.disabled = true;
 
       try {
-        // Remove somente os vínculos deste produto na tabela usada pela loja.
         const { error: erroVinculos } = await supabaseClient
           .from(TABELA_VINCULOS_TEMAS)
           .delete()
@@ -1064,15 +1066,18 @@ async function listarProdutosAdmin() {
 // ORÇAMENTO
 // ======================================================
 
+// NOVO: normaliza o texto para pesquisar ignorando acentos.
+function normalizarPesquisaOrcamento(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 async function carregarProdutosOrcamento() {
   const seletor = document.getElementById("orcamento-produto");
   if (!seletor) return;
-
-  seletor.replaceChildren();
-
-  const inicial = elemento("option", "Escolher produto cadastrado");
-  inicial.value = "";
-  seletor.appendChild(inicial);
 
   const { data, error } = await supabaseClient
     .from("produtos")
@@ -1091,19 +1096,149 @@ async function carregarProdutosOrcamento() {
 
   produtosOrcamento = data || [];
 
-  produtosOrcamento.forEach(produto => {
+  // NOVO: busca os temas e os vínculos dos produtos.
+  const [resultadoTemas, resultadoVinculos] = await Promise.all([
+    supabaseClient
+      .from("temas")
+      .select("id,nome"),
+
+    supabaseClient
+      .from(TABELA_VINCULOS_TEMAS)
+      .select("tema_id,produto_id")
+  ]);
+
+  temasPorProdutoOrcamento = new Map();
+
+  if (resultadoTemas.error) {
+    console.warn(
+      "Não foi possível carregar os temas para a pesquisa:",
+      resultadoTemas.error
+    );
+  }
+
+  if (resultadoVinculos.error) {
+    console.warn(
+      "Não foi possível carregar os vínculos para a pesquisa:",
+      resultadoVinculos.error
+    );
+  }
+
+  const temas = resultadoTemas.data || [];
+  const vinculos = resultadoVinculos.data || [];
+
+  vinculos.forEach(vinculo => {
+    const tema = temas.find(item =>
+      String(item.id) === String(vinculo.tema_id)
+    );
+
+    if (!tema) return;
+
+    const idProduto = String(vinculo.produto_id);
+
+    if (!temasPorProdutoOrcamento.has(idProduto)) {
+      temasPorProdutoOrcamento.set(idProduto, []);
+    }
+
+    temasPorProdutoOrcamento.get(idProduto).push(tema.nome);
+  });
+
+  mostrarProdutosOrcamento();
+}
+
+const seletorProdutoOrcamento =
+  document.getElementById("orcamento-produto");
+
+// NOVO: campo de pesquisa criado sem precisar alterar o HTML.
+const campoPesquisaOrcamento = document.createElement("input");
+
+campoPesquisaOrcamento.type = "search";
+campoPesquisaOrcamento.id = "pesquisa-produto-orcamento";
+campoPesquisaOrcamento.placeholder =
+  "Pesquisar pelo nome do produto ou tema...";
+campoPesquisaOrcamento.autocomplete = "off";
+campoPesquisaOrcamento.style.width = "100%";
+campoPesquisaOrcamento.style.boxSizing = "border-box";
+campoPesquisaOrcamento.style.marginBottom = "8px";
+
+const rotuloPesquisaOrcamento = document.createElement("label");
+
+rotuloPesquisaOrcamento.textContent =
+  "Pesquisar produto ou tema";
+rotuloPesquisaOrcamento.htmlFor =
+  campoPesquisaOrcamento.id;
+
+seletorProdutoOrcamento.insertAdjacentElement(
+  "beforebegin",
+  rotuloPesquisaOrcamento
+);
+
+rotuloPesquisaOrcamento.insertAdjacentElement(
+  "afterend",
+  campoPesquisaOrcamento
+);
+
+// NOVO: atualiza as opções de acordo com o nome ou tema pesquisado.
+function mostrarProdutosOrcamento() {
+  const pesquisa = normalizarPesquisaOrcamento(
+    campoPesquisaOrcamento.value
+  );
+
+  const selecionado = seletorProdutoOrcamento.value;
+
+  seletorProdutoOrcamento.replaceChildren();
+
+  const inicial = elemento(
+    "option",
+    "Escolher produto cadastrado"
+  );
+
+  inicial.value = "";
+  seletorProdutoOrcamento.appendChild(inicial);
+
+  const encontrados = produtosOrcamento.filter(produto => {
+    const nomeProduto = normalizarPesquisaOrcamento(
+      produto.nome
+    );
+
+    const nomesTemas = (
+      temasPorProdutoOrcamento.get(String(produto.id)) || []
+    ).map(normalizarPesquisaOrcamento);
+
+    return (
+      !pesquisa ||
+      nomeProduto.includes(pesquisa) ||
+      nomesTemas.some(nomeTema => nomeTema.includes(pesquisa))
+    );
+  });
+
+  encontrados.forEach(produto => {
     const opcao = elemento(
       "option",
       `${produto.nome}${produto.ativo ? "" : " (inativo)"}`
     );
 
     opcao.value = produto.id;
-    seletor.appendChild(opcao);
+    seletorProdutoOrcamento.appendChild(opcao);
   });
+
+  if (encontrados.some(produto =>
+    String(produto.id) === selecionado
+  )) {
+    seletorProdutoOrcamento.value = selecionado;
+  } else {
+    seletorProdutoOrcamento.value = "";
+  }
+
+  // Atualiza também a área de kits conforme o produto selecionado.
+  seletorProdutoOrcamento.dispatchEvent(
+    new Event("change")
+  );
 }
 
-const seletorProdutoOrcamento =
-  document.getElementById("orcamento-produto");
+campoPesquisaOrcamento.addEventListener(
+  "input",
+  mostrarProdutosOrcamento
+);
 
 seletorProdutoOrcamento.addEventListener("change", () => {
   const produto = produtosOrcamento.find(
@@ -1442,6 +1577,10 @@ document.getElementById("orcamento-limpar")
     document.getElementById("orcamento-desconto").value = "0";
     document.getElementById("orcamento-observacoes").value = "";
     document.getElementById("orcamento-produto").value = "";
+
+    // NOVO: limpa também a pesquisa do orçamento.
+    campoPesquisaOrcamento.value = "";
+    mostrarProdutosOrcamento();
 
     document.getElementById("orcamento-area-kit").hidden = true;
     document.getElementById("orcamento-kit").replaceChildren();
@@ -2091,10 +2230,6 @@ async function carregarTemasAdmin() {
     return;
   }
 
-  // IMPORTANTE:
-  // Esta é a tabela usada pela vitrine pública.
-  // Não utilizar tema_produtos aqui.
-
   const { data: relacionamentos, error: erroRelacionamentos } =
     await supabaseClient
       .from(TABELA_VINCULOS_TEMAS)
@@ -2203,7 +2338,6 @@ async function carregarTemasAdmin() {
       excluir.disabled = true;
 
       try {
-        // Remove apenas os vínculos deste tema.
         const { error: erroVinculos } = await supabaseClient
           .from(TABELA_VINCULOS_TEMAS)
           .delete()
@@ -2455,7 +2589,6 @@ formularioTema.addEventListener("submit", async event => {
       temaSalvo = data;
     }
 
-    // Busca os vínculos que já existem para este tema.
     const { data: vinculosAtuais, error: erroBuscaVinculos } =
       await supabaseClient
         .from(TABELA_VINCULOS_TEMAS)
@@ -2468,17 +2601,14 @@ formularioTema.addEventListener("submit", async event => {
       Number(item.produto_id)
     );
 
-    // Produtos novos: selecionados agora e ainda não vinculados.
     const adicionar = produtosSelecionados.filter(produtoId =>
       !atuais.includes(produtoId)
     );
 
-    // Produtos removidos: estavam vinculados e foram desmarcados.
     const remover = atuais.filter(produtoId =>
       !produtosSelecionados.includes(produtoId)
     );
 
-    // Primeiro adiciona os novos vínculos.
     if (adicionar.length) {
       const novosVinculos = adicionar.map(produtoId => ({
         tema_id: temaSalvo.id,
@@ -2492,7 +2622,6 @@ formularioTema.addEventListener("submit", async event => {
       if (error) throw error;
     }
 
-    // Depois remove somente os produtos desmarcados deste tema.
     if (remover.length) {
       const { error } = await supabaseClient
         .from(TABELA_VINCULOS_TEMAS)
