@@ -2614,6 +2614,29 @@ async function atualizarDashboard() {
   );
 }
 
+
+async function atualizarRelatorios() {
+  const area = document.getElementById("relatorio-vendas");
+
+  if (!area) return;
+
+  const vendas = pedidosCarregados.filter(pedidoEhVenda);
+
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+
+  const semana = inicioSemana();
+  const mes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  area.replaceChildren(
+    elemento("h3", `Pedidos registrados: ${vendas.length}`),
+    elemento("p", `Pedidos hoje: ${vendas.filter(p => new Date(p.criado_em) >= hoje).length}`),
+    elemento("p", `Pedidos nesta semana: ${vendas.filter(p => new Date(p.criado_em) >= semana).length}`),
+    elemento("p", `Pedidos neste mês: ${vendas.filter(p => new Date(p.criado_em) >= mes).length}`),
+    elemento("p", "Orçamentos e cancelamentos não são contados como vendas.")
+  );
+}
+
 // ======================================================
 // WHATSAPP E PDF
 // ======================================================
